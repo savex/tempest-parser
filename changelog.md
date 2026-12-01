@@ -11,6 +11,8 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-01
+
 **Upgrading to 3.5.0.** The removals 3.1.0 announced for 4.0.0 come in 3.5.0, together with the grid
 layout as the default and the errors report work (plan items 36–47). HTML reports are now made in the
 grid layout unless you ask for tables: add `--html-layout table`, set `TPARSER_HTML_LAYOUT=table`, or
@@ -323,7 +325,8 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
 ### Fixed
 - Escaping in the trending report.
 
-[Unreleased]: https://github.com/savex/tempest-parser/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/savex/tempest-parser/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/savex/tempest-parser/releases/tag/v3.5.0
 [3.1.0]: https://github.com/savex/tempest-parser/releases/tag/v3.1.0
 [3.0.0]: https://github.com/savex/tempest-parser/releases/tag/v3.0.0
 [0.3.0]: https://github.com/savex/tempest-parser/releases/tag/v0.3.0
