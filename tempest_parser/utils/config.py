@@ -1,35 +1,22 @@
-import configparser
-import os
+"""Deprecated since 3.1.0, removed in 4.0.0: use `tempest_parser.config.load_config`."""
+import warnings
 
-pkg_dir = os.path.dirname(__file__)
-pkg_dir = os.path.join(pkg_dir, os.path.pardir)
-pkg_dir = os.path.normpath(pkg_dir)
+from tempest_parser.config import load_config
 
 
 class ParserConfigFile:
-    _truth = ['true', '1', 't', 'y', 'yes', 'yeah', 'yup',
-              'certainly', 'uh-huh']
+    """Deprecated since 3.1.0, removed in 4.0.0: use `tempest_parser.config.load_config`,
+    which returns a `Config`."""
 
     def __init__(self, filepath: str) -> None:
+        warnings.warn("tempest_parser.utils.config.ParserConfigFile is deprecated and goes in "
+                      "4.0.0; use tempest_parser.config.load_config", DeprecationWarning,
+                      stacklevel=2)
         self.config_file_path = filepath
-
-        self.section_name = 'ParserConfig'
-
-        self.config = configparser.ConfigParser()
-        self.config.read(self.config_file_path, encoding="utf-8")
+        self._config = load_config(filepath)
 
     def get_all_tests_list_filepath(self) -> str:
-        # get path
-        _path = self.config.get(self.section_name, 'default_test_list')
-
-        # make sure it is absolute
-        if not os.path.isabs(_path):
-            return os.path.join(pkg_dir, _path)
-        else:
-            return _path
+        return self._config.test_list
 
     def get_detailed_column_default_value(self) -> bool:
-        # value
-        _value = self.config.get(self.section_name, 'default_detailed')
-        # parse if
-        return _value.lower() in self._truth
+        return self._config.detailed

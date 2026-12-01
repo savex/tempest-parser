@@ -3,7 +3,7 @@
 Make the package easier to change: shorter functions, one place for each rule (statuses, test ids,
 counts, package files), and one HTML layout as the default.
 
-Status: **steps 1–3 done** (items 26–31); next: step 4 (items 33, 34 and 35), then release 3.1.0. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–4 done** (items 26–31, 33–35); next: release 3.1.0, then step 5 (item 32 and the removals, 4.0.0). Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -126,7 +126,7 @@ for people who prefer it.
 
 ## L. CLI and configuration
 
-### 33. Importer registry and options object
+### 33. Importer registry and options object — done
 
 - `make_importer`'s `if` chain becomes a table `{InputFormat: importer class}`.
 - The parameters threaded through `do_parse_file` and `make_importer` (format, force single, status
@@ -135,7 +135,7 @@ for people who prefer it.
 - The old keyword arguments stay as a deprecated path in 3.1.0 and go in 4.0.0.
 - Done when: adding an option touches the parser, `ImportOptions` and the importer that uses it only.
 
-### 34. Package files through `importlib.resources`
+### 34. Package files through `importlib.resources` — done
 
 `pkg_dir` is computed in `tparser.py`, `utils/config.py`, `manager/test_manager.py` and
 `reports/reporter.py`.
@@ -144,7 +144,7 @@ for people who prefer it.
   templates (Jinja2 `PackageLoader`), `res/*.list` and the config file.
 - Done when: no module computes `pkg_dir`; the wheel test still passes from the installed wheel.
 
-### 35. Simpler config reading
+### 35. Simpler config reading — done
 
 - `ParserConfigFile` reads booleans with `configparser.getboolean`; values it doesn't know (`yeah`,
   `yup`, `certainly`, `uh-huh`, `t`, `y`) stay accepted in 3.1.0 with a logged warning, and go in

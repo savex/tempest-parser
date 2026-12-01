@@ -3,6 +3,7 @@ import json
 import logging
 import re
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import IO, Any
 from xml.etree.ElementTree import Element, parse
@@ -15,6 +16,7 @@ from testtools import StreamToExtendedDecorator
 from tempest_parser.const import REQUIRED_RUN, Status
 from tempest_parser.manager.models import Result, file_date, parse_seconds
 from tempest_parser.manager.names import TestId, parse_test_id
+from tempest_parser.manager.options import XML_TIME_UNITS, ImportOptions, legacy_options
 from tempest_parser.manager.test_manager import TestsManager
 
 log = logging.getLogger(__name__)
@@ -58,30 +60,24 @@ def k8s_slow_extract(_reason: str) -> tuple[str, str]:
 
 
 class ImporterBase:
-    def __init__(
-        self,
-        test_manager: TestsManager,
-        source: IO[Any],
-        use_raw_names: bool = False,
-        status_filters: Iterable[str] | None = None,
-        force_single_execution: str | None = None,
-        run_name: str | None = None,
-        run_date: datetime | None = None,
-    ) -> None:
+    """Imports one file or stream into a TestsManager; `options` say how (see ImportOptions).
+
+    The keyword arguments taken before 3.1.0 (`status_filters`, `run_name`, `run_date`,
+    `force_single_execution`, `use_raw_names`, `time_unit`) still work with a
+    DeprecationWarning; they go in 4.0.0.
+    """
+
+    def __init__(self, test_manager: TestsManager, source: IO[Any],
+                 options: ImportOptions | None = None, **legacy: Any) -> None:
         self.source = source
         self.tm = test_manager
-        self.use_raw_names = use_raw_names
-        self.forced_execution_name = force_single_execution
-        self.status_filters = list(status_filters or [])
-        # --run-name / --run-date: replace the name and date taken from the file
-        self.run_name = run_name
-        self.run_date = run_date
+        self.options = legacy_options(type(self).__name__, options, legacy)
 
     def execution_name(self, default: str) -> str:
-        return self.run_name or default
+        return self.options.run_name or default
 
     def execution_date(self) -> datetime:
-        return self.run_date or file_date(self.source)
+        return self.options.run_date or file_date(self.source)
 
     def add_execution(self, name: str, date: datetime) -> None:
         self.tm.add_execution(name, date)
@@ -112,10 +108,6 @@ class ImporterBase:
 # jUnit XML elements of a testcase that set its status; others (properties, ...) are ignored
 _XML_STATUS_TAGS = {"skipped", "failure", "error", "system-err"}
 
-
-# --xml-time-unit: divisor from the file's time attributes to seconds
-XML_TIME_UNITS = {"s": 1.0, "ms": 1000.0}
-
 # a k8s (klog) log line: "I0102 03:04:05.678: ..."
 _K8S_LOG_LINE_RE = re.compile(
     r"^.{0,3}\s+\d{1,2}\s\d{1,2}:\d{1,2}:\d{1,2}\.\d{0,3}:.*$", re.MULTILINE)
@@ -129,14 +121,6 @@ class XMLImporter(ImporterBase):
     # time attributes are seconds in jUnit XML, but some tools write whole milliseconds
     time_scale = 1.0
 
-    def __init__(self, test_manager: TestsManager, source: IO[Any],
-                 time_unit: str | None = None, **kwargs: Any) -> None:
-        """`time_unit` "s" or "ms" sets the unit of the time attributes; None guesses it
-        from the file (see _detect_time_scale)."""
-        super().__init__(test_manager, source, **kwargs)
-        if time_unit is not None and time_unit not in XML_TIME_UNITS:
-            raise ValueError(f"Unknown XML time unit: {time_unit!r}")
-        self.time_unit = time_unit
 
     @staticmethod
     def _detect_time_scale(root: Element) -> float:
@@ -188,7 +172,7 @@ class XMLImporter(ImporterBase):
         if percent > 0:
             class_name = class_name[:percent] + class_name[percent + 2:]
         name = node.attrib["name"]
-        if self.use_raw_names:
+        if self.options.raw_names:
             return TestId(class_name, name)
         test_id = parse_test_id(f"{class_name}.{name}") or TestId("")
         # the class is the one in the file, even when the id doesn't parse
@@ -196,7 +180,7 @@ class XMLImporter(ImporterBase):
 
     def _add_testcase(self, run: str, node: Element) -> None:
         status, reason, _sysout = self._parse_status(list(node))
-        if status in self.status_filters:
+        if status in self.options.status_filters:
             return
         message, trace = "", ""
         if status == Status.SKIP:
@@ -209,12 +193,13 @@ class XMLImporter(ImporterBase):
     def parse(self) -> None:
         root = parse(self.source).getroot()
         date = self.execution_date()
-        self.time_scale = (self._detect_time_scale(root) if self.time_unit is None
-                           else XML_TIME_UNITS[self.time_unit])
+        unit = self.options.xml_time_unit
+        self.time_scale = (self._detect_time_scale(root) if unit is None
+                           else XML_TIME_UNITS[unit])
         # one testsuite, or several under testsuites
         suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
         for suite in suites:
-            run = self.execution_name(self.forced_execution_name or self.source.name)
+            run = self.execution_name(self.options.force_single or self.source.name)
             for node in suite.findall("testcase"):
                 self._add_testcase(run, node)
             self.add_execution(run, date)
@@ -273,6 +258,15 @@ class XMLImporter(ImporterBase):
         return message, trace
 
 
+class RawXMLImporter(XMLImporter):
+    """jUnit XML whose test names are used as they are (k8s conformance, pytest)."""
+
+    def __init__(self, test_manager: TestsManager, source: IO[Any],
+                 options: ImportOptions | None = None, **legacy: Any) -> None:
+        super().__init__(test_manager, source, options, **legacy)
+        self.options = replace(self.options, raw_names=True)
+
+
 class JSONImporter(ImporterBase):
     def parse(self) -> None:
         data = json.load(self.source)
@@ -287,7 +281,7 @@ class JSONImporter(ImporterBase):
         for _test_name, _test_value in data['tests'].items():
             _test_value_results = _test_value['by_verification'][verification]
             _status = Status.parse(_test_value_results['status'])
-            if _status in self.status_filters:
+            if _status in self.options.status_filters:
                 continue
             self.tm.add_result(
                 _execution_name,
@@ -302,8 +296,9 @@ class JSONImporter(ImporterBase):
 class CSVImporter(ImporterBase):
     subtype: int | None = None
 
-    def __init__(self, test_manager: TestsManager, source: IO[Any], **kwargs: Any) -> None:
-        super().__init__(test_manager, source, **kwargs)
+    def __init__(self, test_manager: TestsManager, source: IO[Any],
+                 options: ImportOptions | None = None, **legacy: Any) -> None:
+        super().__init__(test_manager, source, options, **legacy)
 
         # read all rows, then detect file sub-type
         # by the first row that starts with 'Class' or a tempest test name
@@ -348,7 +343,7 @@ class CSVImporter(ImporterBase):
         names: dict[str, int] = {}
         runs = []
         for number, index in enumerate(range(0, count, step), start=1):
-            date = self.run_date or self._header_date(cells[index]) or self.execution_date()
+            date = self.options.run_date or self._header_date(cells[index]) or self.execution_date()
             if count // step == 1:
                 name = base
             elif detailed and cells[index + 1]:
@@ -388,7 +383,7 @@ class CSVImporter(ImporterBase):
                                    Result(Status.REQUIRED, 0.0))
             for name, _date, column, details in runs:
                 _status = Status.parse(row[column]) if column < len(row) else ''
-                if not _status or _status in self.status_filters:
+                if not _status or _status in self.options.status_filters:
                     continue
                 _message = row[details] if details is not None and details < len(row) else ''
                 self.tm.add_result(name, TestId(_class_name, _test_name, options=_options),
@@ -412,7 +407,7 @@ class CSVImporter(ImporterBase):
             _test_name = _splitted_test_name[1]
             _status = Status.parse(row[1])
             _message = row[2]
-            if _status in self.status_filters:
+            if _status in self.options.status_filters:
                 continue
 
             # matched by name only: the file has no options or uuid
@@ -468,8 +463,9 @@ class TParserResult(TestByTestResult):  # type: ignore[misc]
 
 class SubunitImporter(ImporterBase):
 
-    def __init__(self, test_manager: TestsManager, source: IO[Any], **kwargs: Any) -> None:
-        super().__init__(test_manager, source, **kwargs)
+    def __init__(self, test_manager: TestsManager, source: IO[Any],
+                 options: ImportOptions | None = None, **legacy: Any) -> None:
+        super().__init__(test_manager, source, options, **legacy)
         self.source = make_stream_binary(source)
 
     def parse(self) -> None:
@@ -477,7 +473,7 @@ class SubunitImporter(ImporterBase):
         _execution_name = self.execution_name(getattr(self.source, "name", "<stdin>"))
 
         _result = TParserResult(
-            _execution_name, self.tm, status_filters=self.status_filters)
+            _execution_name, self.tm, status_filters=self.options.status_filters)
         run_tests_from_stream(
             self.source,
             StreamToExtendedDecorator(_result),

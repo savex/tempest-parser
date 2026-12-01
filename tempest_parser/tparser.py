@@ -3,26 +3,26 @@ import logging
 import os
 import sys
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from importlib import metadata
 from typing import IO, Any, NoReturn, Protocol
 
+from tempest_parser.config import Config, load_config
 from tempest_parser.const import InputFormat
 from tempest_parser.manager.importers import (
-    XML_TIME_UNITS,
     CSVImporter,
     JSONImporter,
+    RawXMLImporter,
     SubunitImporter,
     XMLImporter,
 )
+from tempest_parser.manager.options import XML_TIME_UNITS, ImportOptions, legacy_options
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports import reporter
 from tempest_parser.reports.csv_reporter import CSVReporter
 from tempest_parser.reports.json_reporter import JSONReporter, failing_results
-from tempest_parser.utils.config import ParserConfigFile
-
-pkg_dir = os.path.normpath(os.path.dirname(__file__))
 
 log = logging.getLogger("tempest_parser")
 
@@ -38,6 +38,24 @@ class Importer(Protocol):
     """What every input format's importer provides."""
 
     def parse(self) -> None: ...
+
+
+class ImporterClass(Protocol):
+    """An importer class: made from the results, a source and the import options."""
+
+    def __call__(self, test_manager: TestsManager, source: IO[Any],
+                 options: ImportOptions | None = None) -> Importer: ...
+
+
+# the importer of each input format
+IMPORTERS: dict[InputFormat, ImporterClass] = {
+    InputFormat.RALLY_JSON: JSONImporter,
+    InputFormat.CSV: CSVImporter,
+    InputFormat.XML_TEMPEST: XMLImporter,
+    InputFormat.XML_RAW: RawXMLImporter,
+    InputFormat.LOG: TempestLogParser,
+    InputFormat.SUBUNIT: SubunitImporter,
+}
 
 
 # (source: a path or an open stream, its format if known, the --force-single run name)
@@ -93,39 +111,27 @@ def parse_run_date(value: str) -> datetime:
 
 
 def make_importer(fmt: InputFormat | None, tm: TestsManager, source: IO[Any],
-                  force_single: str | None = None, filters: Iterable[str] | None = None,
-                  run_name: str | None = None, run_date: datetime | None = None,
-                  xml_time_unit: str | None = None) -> Importer:
-    kw: dict[str, Any] = {
-        "status_filters": filters or [], "run_name": run_name, "run_date": run_date}
-    if fmt == InputFormat.RALLY_JSON:
-        return JSONImporter(tm, source, **kw)
-    if fmt == InputFormat.CSV:
-        return CSVImporter(tm, source, **kw)
-    if fmt in (InputFormat.XML_TEMPEST, InputFormat.XML_RAW):
-        # raw XML keeps the test names as they are
-        return XMLImporter(tm, source,
-                           use_raw_names=fmt == InputFormat.XML_RAW,
-                           force_single_execution=force_single, time_unit=xml_time_unit,
-                           **kw)
-    if fmt == InputFormat.LOG:
-        return TempestLogParser(tm, source, **kw)
-    if fmt == InputFormat.SUBUNIT:
-        return SubunitImporter(tm, source, **kw)
-    raise CLIError(f"Unknown input format: {fmt}")
+                  options: ImportOptions | None = None, **legacy: Any) -> Importer:
+    """The importer of a format for a source. The keyword arguments taken before 3.1.0
+    (`force_single`, `filters`, `run_name`, `run_date`, `xml_time_unit`) still work with a
+    DeprecationWarning; they go in 4.0.0."""
+    options = legacy_options("make_importer", options, legacy)
+    importer = IMPORTERS.get(fmt) if fmt is not None else None
+    if importer is None:
+        raise CLIError(f"Unknown input format: {fmt}")
+    return importer(tm, source, options)
 
 
 def do_parse_file(source: str | IO[Any], tm: TestsManager, fmt: InputFormat | None = None,
-                  force_single: str | None = None, filters: Iterable[str] | None = None,
-                  run_name: str | None = None, run_date: datetime | None = None,
-                  xml_time_unit: str | None = None) -> None:
-    """Import one file (a path) or stream (an open file, e.g. stdin)."""
+                  options: ImportOptions | None = None, **legacy: Any) -> None:
+    """Import one file (a path) or stream (an open file, e.g. stdin). The keyword arguments
+    taken before 3.1.0 work as in make_importer."""
+    options = legacy_options("do_parse_file", options, legacy)
     if not isinstance(source, str):
         if fmt != InputFormat.SUBUNIT and hasattr(source, "reconfigure"):
             # text piped in is read as UTF-8 whatever the locale (subunit reads bytes)
             source.reconfigure(encoding="utf-8")
-        make_importer(fmt, tm, source, force_single, filters, run_name, run_date,
-                      xml_time_unit).parse()
+        make_importer(fmt, tm, source, options).parse()
         log.info("Imported %s", getattr(source, "name", "unknown/stdin"))
         return
     if fmt is None:
@@ -135,8 +141,7 @@ def do_parse_file(source: str | IO[Any], tm: TestsManager, fmt: InputFormat | No
                 f"Input filename's extension is not supported: '{source}'")
     # input files are UTF-8 (not the locale's code page, as on Windows before Python 3.15)
     with open(source, encoding="utf-8") as stream:
-        make_importer(fmt, tm, stream, force_single, filters, run_name, run_date,
-                      xml_time_unit).parse()
+        make_importer(fmt, tm, stream, options).parse()
     log.info("Imported %s", source)
 
 
@@ -215,9 +220,12 @@ def build_parser() -> MyParser:
     return parser
 
 
-def load_config(args: argparse.Namespace) -> ParserConfigFile:
-    path = args.config_file or os.path.join(pkg_dir, 'etc', 'tempest-parser.conf')
-    return ParserConfigFile(path)
+def read_config(path: str | None) -> Config:
+    """The settings of --config-file, or of the packaged config file."""
+    try:
+        return load_config(path)
+    except FileNotFoundError as e:
+        raise CLIError(str(e)) from None
 
 
 def collect_inputs(args: argparse.Namespace, input_fmt: InputFormat | None) -> list[Input]:
@@ -290,23 +298,23 @@ def check_fail_on(statuses: Iterable[str], tests_manager: TestsManager) -> int:
 
 
 def run(args: argparse.Namespace) -> int:
-    config = load_config(args)
-    detailed = args.detailed or config.get_detailed_column_default_value()
+    config = read_config(args.config_file)
+    detailed = args.detailed or config.detailed
     input_fmt = InputFormat(args.input_format) if args.input_format else None
 
     inputs = collect_inputs(args, input_fmt)
 
     tests_manager = TestsManager()
     if args.include_required and args.html_errors_filename is None:
-        baseline = config.get_all_tests_list_filepath()
+        baseline = config.test_list
         log.info("Preloading all tests from '%s'", baseline)
         tests_manager.add_required(
             baseline, use_raw_names=input_fmt == InputFormat.XML_RAW)
 
+    options = ImportOptions(status_filters=tuple(args.omit_status), run_name=args.run_name,
+                            run_date=args.run_date, xml_time_unit=args.xml_time_unit)
     for source, fmt, force_single in inputs:
-        do_parse_file(source, tests_manager, fmt=fmt, force_single=force_single,
-                      filters=args.omit_status, run_name=args.run_name,
-                      run_date=args.run_date, xml_time_unit=args.xml_time_unit)
+        do_parse_file(source, tests_manager, fmt, replace(options, force_single=force_single))
 
     write_reports(args, tests_manager, detailed)
     return check_fail_on(args.fail_on, tests_manager) if args.fail_on else 0

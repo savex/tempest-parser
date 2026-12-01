@@ -24,6 +24,12 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
   (plan item 31).
 - `tempest_parser.reports.errors`: `group_by_message(tm, runs)` groups the failures and skips of the
   errors reports by main message into `ErrorEntry` items (plan item 30).
+- `ImportOptions` (`tempest_parser.manager.options`): status filters, run name and date, force-single
+  name, raw names and XML time unit in one frozen dataclass; every importer, `make_importer` and
+  `do_parse_file` take it as `options`. `tparser.IMPORTERS` maps each input format to its importer;
+  `RawXMLImporter` imports `r_xml` (plan item 33).
+- `tempest_parser.config`: `load_config(path=None) -> Config` (`test_list`, `detailed`), and
+  `tempest_parser.resources` for the paths of package files (plan items 34 and 35).
 - `documents/refactoring.md`: the refactoring plan (items 26–35), including making the grid layout the
   default in 4.0.0 with `--html-layout table` and a config key as the fallback.
 
@@ -39,6 +45,10 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 - HTML reports: the run totals come from `TestsManager.summarize`, which now counts `na` and `added`
   and matches statuses without regard to case; `_HTMLReport._count_totals` is gone. The errors
   templates read `fails` and `skips` (was `uniqie_fails` and `unique_skips`). Reports are the same.
+- Package files (templates, baseline lists, the config file) are found through `importlib.resources`;
+  no module computes the package folder any more. Templates load with Jinja2's `PackageLoader`.
+- Config: booleans are read with `configparser` (`on`/`off` now work); keys a custom file leaves out
+  keep their defaults instead of stopping the run.
 - Status words are read without regard to case in every format (`SUCCESS` in Rally JSON is `OK`).
 - Release: uploads go through two GitHub environments with trusted publishing, `stage` (TestPyPI) and
   then `prod` (PyPI, the publisher PyPI now has); each upload runs only when its environment's
@@ -52,11 +62,18 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 - `TestsManager.add_result_for_test` and `add_fail_data_for_test`: use `add_result` and
   `add_fail_data`. They still work and emit a `DeprecationWarning`; they go in 4.0.0. Their
   `class_name_short` switch now finds the class, which it never did as the options weren't passed on.
+- The keyword arguments of the importers (`status_filters`, `run_name`, `run_date`,
+  `force_single_execution`, `use_raw_names`, `time_unit`), `make_importer` and `do_parse_file`
+  (`force_single`, `filters`, `run_name`, `run_date`, `xml_time_unit`): pass `options=ImportOptions(...)`.
+- `tempest_parser.utils.config.ParserConfigFile`: use `tempest_parser.config.load_config`.
+- Config booleans outside `configparser`'s words (`yeah`, `yup`, `certainly`, `uh-huh`, `t`, `y`, ...):
+  still read as before, with a logged warning.
 
 ### Fixed
 - Rally JSON and xunit CSV: an unknown status word is kept upper-cased instead of raising `KeyError`.
 - jUnit XML: a test case element other than a status (`properties`, ...) no longer raises `KeyError`.
 - Baseline lists: a blank line no longer adds an empty test to an unnamed class.
+- A `--config-file` that doesn't exist is reported as an error (exit code 1) instead of a traceback.
 
 ## [3.0.0] - 2026-11-24
 

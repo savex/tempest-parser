@@ -8,9 +8,16 @@ import pytest
 
 from tempest_parser.const import REQUIRED_RUN
 from tempest_parser.manager import importers
-from tempest_parser.manager.importers import CSVImporter, JSONImporter, SubunitImporter, XMLImporter
+from tempest_parser.manager.importers import (
+    CSVImporter,
+    JSONImporter,
+    RawXMLImporter,
+    SubunitImporter,
+    XMLImporter,
+)
 from tempest_parser.manager.models import Result, file_date, format_seconds, parse_seconds
 from tempest_parser.manager.names import TestId
+from tempest_parser.manager.options import ImportOptions
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports.csv_reporter import CSVReporter
@@ -21,7 +28,7 @@ from ..conftest import DATA_DIR, PORTS, SERVERS
 def _import(cls, path, mode="rt", **kw):
     tm = TestsManager()
     with open(path, mode) as source:
-        cls(tm, source, **kw).parse()
+        cls(tm, source, ImportOptions(**kw)).parse()
     return tm
 
 
@@ -97,14 +104,13 @@ def _times_xml(tmp_path, times):
 ])
 def test_xml_time_unit_given(tmp_path, times, unit, expected):
     path = _times_xml(tmp_path, times)
-    tm = _import(XMLImporter, path, time_unit=unit)
+    tm = _import(XMLImporter, path, xml_time_unit=unit)
     assert _results(tm, path)[(SERVERS, "test_create_server")].time == expected
 
 
 def test_xml_time_unit_unknown(data_file):
-    with pytest.raises(ValueError, match="Unknown XML time unit"), \
-            open(data_file("tempest.xml"), encoding="utf-8") as source:
-        XMLImporter(TestsManager(), source, time_unit="min")
+    with pytest.raises(ValueError, match="Unknown XML time unit"):
+        ImportOptions(xml_time_unit="min")
 
 
 def test_xml_run_name_and_date(data_file):
@@ -115,7 +121,7 @@ def test_xml_run_name_and_date(data_file):
 
 
 def test_xml_force_single_names_run(data_file):
-    tm = _import(XMLImporter, data_file("tempest.xml"), force_single_execution="folder")
+    tm = _import(XMLImporter, data_file("tempest.xml"), force_single="folder")
     assert list(tm.get_executions()) == ["folder"]
 
 
@@ -123,7 +129,7 @@ def test_xml_force_single_names_run(data_file):
 
 def test_xml_raw_k8s(data_file):
     path = data_file("k8s.xml")
-    tm = _import(XMLImporter, path, use_raw_names=True)
+    tm = _import(RawXMLImporter, path)
     results = _results(tm, path)
     suite = "Kubernetes e2e suite"
     dns = results[(suite, "[sig-network] DNS should provide DNS for services [Conformance]")]

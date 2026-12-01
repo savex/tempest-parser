@@ -7,7 +7,9 @@ changes in `changelog.md`.
 
 ## Layout
 
-- `tempest_parser/tparser.py`: CLI. `manager/importers.py`: XML, JSON, CSV and subunit importers.
+- `tempest_parser/tparser.py`: CLI (`IMPORTERS`: the importer of each format). `manager/importers.py`: XML,
+  JSON, CSV and subunit importers; `manager/options.py`: `ImportOptions`, which every importer takes.
+  `config.py`: `load_config` -> `Config`; `resources.py`: paths of package files (`importlib.resources`).
   `parser/tempest_log_parser.py`: `.log` parser. `manager/names.py`: test ids (`parse_test_id`,
   `TestId`); `const.Status.parse`: result words of every format. `manager/test_manager.py`: the
   shared results (`TestsManager`), made of the dataclasses in `manager/models.py` (times in

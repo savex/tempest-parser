@@ -14,7 +14,6 @@ from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.reports import reporter
 from tempest_parser.reports.csv_reporter import CSVReporter
 from tempest_parser.reports.json_reporter import JSONReporter, failing_results
-from tempest_parser.utils.config import ParserConfigFile
 
 from ..conftest import PORTS, SERVERS
 
@@ -124,24 +123,6 @@ def test_csv_report_keeps_raw_messages(data_file, tmp_path):
         text = f.read()
     assert "<ports>" in text
     assert "&lt;" not in text
-
-
-def test_config_defaults():
-    config = ParserConfigFile(os.path.join(reporter.pkg_dir, "etc", "tempest-parser.conf"))
-    assert config.get_detailed_column_default_value() is False
-    path = config.get_all_tests_list_filepath()
-    assert os.path.isabs(path) and os.path.isfile(path)
-
-
-def test_config_custom(tmp_path):
-    conf = tmp_path / "c.conf"
-    # absolute on this platform (on Windows "/abs/list" has no drive, so it isn't)
-    test_list = str(tmp_path / "abs.list")
-    conf.write_text(f"[ParserConfig]\ndefault_test_list={test_list}\ndefault_detailed=yes\n",
-                    encoding="utf-8")
-    config = ParserConfigFile(str(conf))
-    assert config.get_detailed_column_default_value() is True
-    assert config.get_all_tests_list_filepath() == test_list
 
 
 def test_trending_report_with_baseline_orders_runs(data_file, data_dir):

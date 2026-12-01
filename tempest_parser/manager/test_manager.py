@@ -8,12 +8,10 @@ from datetime import datetime
 from tempest_parser.const import REQUIRED_RUN, Status
 from tempest_parser.manager.models import Case, Execution, Result, Summary, file_date
 from tempest_parser.manager.names import TestId, parse_test_id
+from tempest_parser.resources import resource_path
 
 log = logging.getLogger(__name__)
 
-pkg_dir = os.path.dirname(__file__)
-pkg_dir = os.path.join(pkg_dir, os.pardir)
-pkg_dir = os.path.normpath(pkg_dir)
 
 
 @dataclass(slots=True)
@@ -56,7 +54,8 @@ class TestsManager:
     def add_required(self, all_tests_filepath: str, use_raw_names: bool = False) -> None:
         """Preload the baseline test list (relative paths are under the package) as the
         `required` run. Replaces the tests loaded so far."""
-        path = os.path.join(pkg_dir, "res", all_tests_filepath)
+        path = all_tests_filepath if os.path.isabs(all_tests_filepath) \
+            else resource_path("res", all_tests_filepath)
         self.tests = self._all_tests_file_preload(path, use_raw_names=use_raw_names)
         self.add_execution(REQUIRED_RUN, file_date(path))
 

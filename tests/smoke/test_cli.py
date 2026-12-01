@@ -190,6 +190,9 @@ def test_include_required(tmp_path):
     (["/no/such/path"], b"not exists"),
     (["-e", "x.html", DATA_DIR], b"require single file"),
     ([os.path.join(DATA_DIR, "baseline.list")], b"not supported"),
+    # fixed: a missing config file stopped with a traceback
+    (["--config-file", os.path.join(DATA_DIR, "none.conf"), os.path.join(DATA_DIR, "tempest.xml")],
+     b"Config file not found"),
 ])
 def test_errors_exit_1(tmp_path, args, message):
     result = tparser(*args)

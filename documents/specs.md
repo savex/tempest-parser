@@ -54,7 +54,7 @@ one of its statuses.
 |---|---|---|---|
 | `log` | `.log` | Tempest/testr console output (see below) | `TempestLogParser` |
 | `t_xml` | `.xml` | subunit/Tempest jUnit XML (v4 schema supported); names split into class, test, UUID and options | `XMLImporter` |
-| `r_xml` | — | Raw jUnit XML (k8s conformance, pytest); names used as is | `XMLImporter(use_raw_names=True)` |
+| `r_xml` | — | Raw jUnit XML (k8s conformance, pytest); names used as is | `RawXMLImporter` |
 | `json` | `.json` | Rally JSON export | `JSONImporter` |
 | `csv` | `.csv` | Own CSV export (a `Class` row before the tests) or xunit CSV (rows starting with `tempest.`) | `CSVImporter` |
 | `subunit` | `.subunit` | Subunit v2 stream | `SubunitImporter` |
@@ -204,7 +204,14 @@ INI file, section `[ParserConfig]`, packaged as `tempest_parser/etc/tempest-pars
 | `default_test_list` | `res/all_tests_tag_18.list` | Baseline test list for `-i`; relative paths are resolved against the package folder. |
 | `default_detailed` | `false` | Default for `-d`. |
 
-The packaged resources are `res/*.list` (baseline lists) and `templates/*.html` (Jinja2 templates).
+Read by `tempest_parser.config.load_config` into a `Config`. A key the file doesn't set keeps its default;
+a missing `--config-file` is an error (exit code 1). Booleans are read as `configparser` reads them
+(`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0`, any case). Other values log a warning: `t`, `y`, `yeah`,
+`yup`, `certainly` and `uh-huh` (accepted before 3.1.0) are true, anything else false; 4.0.0 rejects them.
+
+The packaged resources are `etc/tempest-parser.conf`, `res/*.list` (baseline lists) and `templates/*.html`
+(Jinja2 templates, loaded with `PackageLoader`); `tempest_parser.resources` finds them through
+`importlib.resources`.
 
 ## 8. Known limitations
 

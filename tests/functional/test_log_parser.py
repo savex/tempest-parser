@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from tempest_parser.manager.options import ImportOptions
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser, split_test_id
 
@@ -62,7 +63,7 @@ def test_log_status_filter(data_file):
     path = data_file("tempest.log")
     tm = TestsManager()
     with open(path) as source:
-        TempestLogParser(tm, source, status_filters=["OK"]).parse()
+        TempestLogParser(tm, source, ImportOptions(status_filters=("OK",))).parse()
     names = [t.test_name for t in tm.get_tests_for_class(SERVERS)]
     assert names == ["test_delete_server"]
 
@@ -154,7 +155,7 @@ def _parse_text(tmp_path, text, **kw):
     path.write_text(text)
     tm = TestsManager()
     with open(path) as source:
-        TempestLogParser(tm, source, **kw).parse()
+        TempestLogParser(tm, source, ImportOptions(**kw)).parse()
     return tm, str(path).lower()
 
 

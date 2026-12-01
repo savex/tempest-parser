@@ -1,5 +1,4 @@
 import dataclasses
-import os
 from collections.abc import Iterable, Iterator
 from typing import IO, Any
 
@@ -10,13 +9,11 @@ from tempest_parser.const import REQUIRED_RUN, Column, Status
 from tempest_parser.manager.models import Case, Result, format_seconds
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.reports.errors import group_by_message
+from tempest_parser.resources import PACKAGE
 
 # a template's variables
 Data = dict[str, Any]
 
-pkg_dir = os.path.dirname(__file__)
-pkg_dir = os.path.join(pkg_dir, os.pardir)
-pkg_dir = os.path.normpath(pkg_dir)
 
 
 def line_breaks(text: str) -> Markup:
@@ -85,7 +82,7 @@ class _HTMLReport:
     def __init__(self) -> None:
         # autoescape: every value from the results is escaped when rendered
         self.jinja2_env = jinja2.Environment(
-            loader=jinja2.FileSystemLoader(os.path.join(pkg_dir, 'templates')),
+            loader=jinja2.PackageLoader(PACKAGE, 'templates'),
             autoescape=True,
             trim_blocks=True,
             lstrip_blocks=True)
