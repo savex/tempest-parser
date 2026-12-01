@@ -11,6 +11,11 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+### Changed
+- README: what is new in 3.5.0, the errors report in a section of its own (several runs, known issues,
+  views, re-run lists, JSON), the 3.5.0 status; examples: the 4-run errors report grouped by service,
+  its JSON (`examples/errors_trending.json`) and a screenshot of it.
+
 ## [3.5.0] - 2026-12-01
 
 **Upgrading to 3.5.0.** The removals 3.1.0 announced for 4.0.0 come in 3.5.0, together with the grid

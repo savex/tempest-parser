@@ -11,9 +11,17 @@
 Imports test results from many runs, matches the tests by class, name and options, and builds HTML and CSV
 reports to track their statuses over time.
 
-> **Status: maintained.** All six input formats and the three reports work and are covered by tests in CI.
-> The latest release is [3.0.0](https://github.com/savex/tempest-parser/releases/tag/v3.0.0), on
+> **Status: maintained.** All six input formats and every report work and are covered by tests in CI.
+> The latest release is [3.5.0](https://github.com/savex/tempest-parser/releases/tag/v3.5.0), on
 > [PyPI](https://pypi.org/project/TempestParser/). See [Project status](#project-status).
+
+**New in 3.5.0:** the HTML reports use the CSS grid layout by default (add `--html-layout table` for
+the old tables), and the unique errors report became a triage tool: it takes a folder of runs and
+marks the last run's failures new, recurring or fixed, matches a known issues file
+(`--fail-on-unknown` fails CI only on new problems), groups similar messages, groups by exception
+type or service, and writes re-run lists and JSON. Code that imports tempest-parser must use the
+interfaces 3.1.0 introduced; see the
+[changelog](https://github.com/savex/tempest-parser/blob/master/changelog.md) for the details.
 
 ## Foreword
 
@@ -45,7 +53,8 @@ with **source**.
 | Trending, table, without messages | `tparser -r trending.html --html-layout table runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) |
 | Unique errors (grid) | `tparser -e errors.html run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) |
 | Unique errors, table | `tparser -e errors.html --html-layout table run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) |
-| Unique errors of 4 runs, known issues | `tparser -e errors.html --known-issues known_issues.txt trending` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_trending_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_trending_grid.html) |
+| Unique errors of 4 runs: marks, known issues, by service | `tparser -e errors.html --errors-view service --known-issues known_issues.txt runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_trending_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_trending_grid.html) |
+| Errors JSON of the same | `tparser --errors-json errors.json --known-issues known_issues.txt runs/` | [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_trending.json) |
 
 **Trending report** (`-r`), here in dark mode: one row per test, one column per run, with each run's
 totals, times under the statuses (the slowest in bold) and a filter bar. The header and test names stay
@@ -58,8 +67,10 @@ report as an HTML table, in the same colours (dark when the system is).
 
 ![Trending report, table layout](https://raw.githubusercontent.com/savex/tempest-parser/master/examples/screenshots/trending_table.png)
 
-**Unique errors report** (`-e`): failures and skips grouped by message, each group opening to its tests
-and times.
+**Unique errors report** (`-e`), here of four runs grouped by service: each run's counts, then the
+failures, errors and skips grouped by message. Each group shows whether it matches a known issue and the
+runs it appeared in, and opens to its tests (the last run's new failures marked), their traces and a
+re-run list.
 
 ![Unique errors report, grid layout](https://raw.githubusercontent.com/savex/tempest-parser/master/examples/screenshots/errors_grid.png)
 
@@ -79,6 +90,8 @@ pip install .
 
 ## Usage
 
+### CSV
+
 The tool was originally made for an "import, match, export" flow: produce a CSV with tests matched by class
 and name against the list of tests that was originally executed.
 
@@ -91,6 +104,8 @@ A folder can be used too:
 ```bash
 tparser -c matched.csv folder1
 ```
+
+### Trending report
 
 HTML trending report:
 
@@ -125,23 +140,43 @@ To keep tables without changing every command, set `TPARSER_HTML_LAYOUT=table` (
 `default_html_layout=table` in the config file. The option wins over the variable, and the variable over
 the config.
 
-To avoid scrolling the report back and forth, you can produce a unique errors report (see below) of a
-single run:
+### Unique errors report
+
+To avoid scrolling the trending report back and forth, produce a unique errors report of a run:
 
 ```bash
 tparser -e errors.html single_run.json
 ```
 
-or of a folder of runs, where each failure of the last run is marked **new** (it didn't fail in the run
-before) or **recurring**, and a **Fixed** section lists the failures of the run before that passed in
-the last run:
+It groups FAILs, ERRORs and SKIPs by their main message into lists of unique failures, errors and
+skips, the groups with the most tests first, under each run's counts and the share of failures held
+by the three largest groups. Messages that differ only in uuids, hex ids, IP addresses, quoted names
+and numbers share a group: its title is the message with those parts replaced
+(`Server <uuid> not found`), with the first test's real message under it. Each group is collapsible,
+has a link of its own (`#fail-1a2b3c4d`, the same for the same message on every run) and lists its
+tests with their options, uuid, time and folded trace. The grid layout adds a filter, **Expand all** /
+**Collapse all** buttons, a **Group by** switch and the same light / dark switch as the trending
+report.
+
+The main message is the trace's exception line (`NotFound: Object not found`) unless the result has a
+message of its own other than `Details: ...`. Without either, it is the first of the additional lines,
+up to its `:` (a skip without any says `No reason given`). Each test shows the text after `Details: `
+and the additional lines, which are the trace lines that:
+- aren't blank
+- don't start with whitespace (regular expression `\s`)
+- don't start with `Trace`
+
+**Several runs.** Given a folder, the report takes every run: each group lists the runs it appeared in,
+each failure of the last run is marked **new** (it didn't fail in the run before) or **recurring**, and
+a **Fixed** section lists the failures of the run before that passed in the last run:
 
 ```bash
 tparser -e errors.html runs_folder
 ```
 
-A known issues file marks each failure group as **known** (with its link) or **unknown**. Each line is
-a regular expression, searched in the group's message, then a tab and a link (or any text):
+**Known issues.** A known issues file marks each failure group as **known** (with its link) or
+**unknown**. Each line is a regular expression, searched in the group's message, then a tab and a link
+(or any text); the config key `known_issues` sets a default file:
 
 ```text
 # lines starting with # are comments
@@ -150,38 +185,24 @@ TimeoutException	sample-bug-2
 ```
 
 `--fail-on-unknown` exits with code 3 when a failure (`FAIL` or `ERROR`) of the last run matches no known
-issue, so a CI step fails only on new problems:
+issue, so a CI step fails only on new problems; it needs no HTML report:
 
 ```bash
 tparser -e errors.html --known-issues known.txt --fail-on-unknown runs_folder
 ```
 
-The report starts with each run's counts and the share of failures held by the three largest groups.
-`--errors-view exception` (or `service`) puts the groups under a heading per exception type (or per
-service: compute, network, ...); the grid layout switches between the views in the page. Each group of
-the grid layout can copy or download a re-run list: one regular expression per test, for
-`stestr run --include-list`. `--errors-json` writes the groups, their marks and tests as JSON for bug
-trackers and dashboards:
+**Views, re-run lists and JSON.** `--errors-view exception` (or `service`) puts the groups under a
+heading per exception type (or per service: compute, network, ...); the grid layout switches between
+the views in the page. Each group of the grid layout can copy or download a re-run list, one regular
+expression per test that finds it whatever its tags, for `stestr run --include-list` or
+`tempest run --include-list`. `--errors-json` writes the runs, the groups, their marks and tests as
+JSON for bug trackers and dashboards:
 
 ```bash
 tparser -e errors.html --errors-json errors.json --errors-view service runs_folder
 ```
 
-This report groups FAILs, ERRORs and SKIPs by their main message to produce lists of unique failures,
-errors and skips, the groups with the most tests first. Messages that differ only in uuids, hex ids,
-IP addresses, quoted names and numbers share a group: its title is the message with those parts
-replaced (`Server <uuid> not found`), with the first test's real message under it. Each group is
-collapsible, has a link of its own (`#fail-1a2b3c4d`, the same for the same message on every run) and
-lists its tests with their options, uuid, time and folded trace; the grid layout adds a filter,
-**Expand all** / **Collapse all** buttons and the same light / dark switch as the trending report.
-When the trace ends with an exception line (`NotFound: Object not found`), that line is the main
-message unless the result has a message of its own other than `Details: ...`. Otherwise, if there is
-no main message, the first of the additional lines, up to its `:`, becomes the main message (a skip
-without either says `No reason given`). Each test shows the text after `Details: ` and the additional
-lines, which are the trace lines that:
-- aren't blank
-- don't start with whitespace (regular expression `\s`)
-- don't start with `Trace`
+### Other inputs and CI
 
 To parse k8s conformance reports, use the raw XML format:
 
@@ -280,13 +301,15 @@ Subunit v2 streams saved to a file.
 | Part | State |
 |---|---|
 | Input: Tempest log, subunit, jUnit XML (Tempest and raw / k8s), Rally JSON, CSV | Done |
-| Reports: HTML trending, HTML unique errors, CSV | Done |
+| Reports: HTML trending (grid and table layouts), HTML unique errors, CSV, JSON summary, errors JSON | Done |
+| Errors report triage: several runs, known issues, similar messages grouped, views, re-run lists | Done in 3.5.0 |
 | Tests (smoke, functional, integration) and CI on Linux and Windows, Python 3.11–3.15 | Done; macOS only by hand for now |
-| Tag-based versioning, Bump version and Release workflows | Done; 0.3.0 and 3.0.0 were released through them |
+| Tag-based versioning, Bump version and Release workflows | Done; 0.3.0, 3.0.0, 3.1.0 and 3.5.0 were released through them |
 | Upload to PyPI from CI | Done (on from 3.0.0) |
 | Project rules for contributors ([CLAUDE.md](https://github.com/savex/tempest-parser/blob/master/CLAUDE.md)) | Done |
 
-The plan is in [documents/plan.md](https://github.com/savex/tempest-parser/blob/master/documents/plan.md), the specification in
+The plan is in [documents/plan.md](https://github.com/savex/tempest-parser/blob/master/documents/plan.md) and
+[documents/refactoring.md](https://github.com/savex/tempest-parser/blob/master/documents/refactoring.md), the specification in
 [documents/specs.md](https://github.com/savex/tempest-parser/blob/master/documents/specs.md) and the changes in [changelog.md](https://github.com/savex/tempest-parser/blob/master/changelog.md).
 
 ## Development
@@ -329,7 +352,8 @@ after a tag build as `X.Y.Z.devN`. `scripts/version.sh versions` shows the lates
 CI (`.github/workflows`):
 - **Tests** runs on pull requests and pushes to `master`: ruff, mypy, actionlint, package build and
   `twine check`, version and test-tag checks, then the tests on ubuntu and Windows with Python
-  3.11–3.15 (macOS is inactive for now and runs only by hand, with `os=macos`), with a minimum coverage (`fail_under` in `pyproject.toml`).
+  3.11–3.15, with a minimum coverage (`fail_under` in `pyproject.toml`). macOS is inactive for now:
+  run the workflow by hand with `os=macos`.
 - **Version tracking** reports the version on every push to `master`.
 - **Bump version** (manual) picks the next version, updates `changelog.md`, commits
   `Release vX.Y.Z`, tags it and starts **Release**.

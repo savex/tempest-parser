@@ -1,0 +1,320 @@
+{
+  "runs": [
+    {
+      "name": "tests/data/trending/run_1.log",
+      "file": "run_1.log",
+      "date": "2026-11-23T22:08:08+00:00",
+      "ok": 22,
+      "fail": 2,
+      "error": 0,
+      "skip": 2
+    },
+    {
+      "name": "tests/data/trending/run_2.log",
+      "file": "run_2.log",
+      "date": "2026-11-23T22:08:08+00:00",
+      "ok": 21,
+      "fail": 2,
+      "error": 0,
+      "skip": 1
+    },
+    {
+      "name": "tests/data/trending/run_3.log",
+      "file": "run_3.log",
+      "date": "2026-11-23T22:08:08+00:00",
+      "ok": 27,
+      "fail": 1,
+      "error": 0,
+      "skip": 1
+    },
+    {
+      "name": "tests/data/trending/run_4.log",
+      "file": "run_4.log",
+      "date": "2026-11-23T22:08:08+00:00",
+      "ok": 29,
+      "fail": 2,
+      "error": 0,
+      "skip": 1
+    }
+  ],
+  "top3": {
+    "covered": 5,
+    "total": 7
+  },
+  "groups": [
+    {
+      "kind": "fail",
+      "key": "Conflict: An object with that identifier already exists",
+      "example": "Conflict: An object with that identifier already exists",
+      "anchor": "fail-cd564384",
+      "exception": "Conflict",
+      "service": "network",
+      "runs": [
+        "run_2.log",
+        "run_4.log"
+      ],
+      "known": false,
+      "issue": null,
+      "tests": [
+        {
+          "class": "tempest.api.network.test_networks.NetworksTestJSON",
+          "name": "test_create_delete_subnet_with_dhcp_enabled",
+          "options": "",
+          "uuid": "",
+          "run": "run_2.log",
+          "status": "FAIL",
+          "mark": "",
+          "message": "Conflict: An object with that identifier already exists",
+          "time": 3.91,
+          "rerun": "^tempest\\.api\\.network\\.test_networks\\.NetworksTestJSON\\.test_create_delete_subnet_with_dhcp_enabled(\\[.*\\])?$"
+        },
+        {
+          "class": "tempest.api.network.test_networks.NetworksTestJSON",
+          "name": "test_create_delete_subnet_with_dhcp_enabled",
+          "options": "",
+          "uuid": "",
+          "run": "run_4.log",
+          "status": "FAIL",
+          "mark": "new",
+          "message": "Conflict: An object with that identifier already exists",
+          "time": 9.67,
+          "rerun": "^tempest\\.api\\.network\\.test_networks\\.NetworksTestJSON\\.test_create_delete_subnet_with_dhcp_enabled(\\[.*\\])?$"
+        }
+      ]
+    },
+    {
+      "kind": "fail",
+      "key": "TimeoutException: Request timed out",
+      "example": "TimeoutException: Request timed out",
+      "anchor": "fail-c70c5372",
+      "exception": "TimeoutException",
+      "service": "compute",
+      "runs": [
+        "run_1.log",
+        "run_2.log"
+      ],
+      "known": true,
+      "issue": {
+        "pattern": "TimeoutException",
+        "link": "sample-bug-2",
+        "line": 3
+      },
+      "tests": [
+        {
+          "class": "tempest.api.compute.servers.test_servers.ServersTestJSON",
+          "name": "test_update_server_name_in_stop_state",
+          "options": "",
+          "uuid": "",
+          "run": "run_1.log",
+          "status": "FAIL",
+          "mark": "",
+          "message": "TimeoutException: Request timed out",
+          "time": 5.56,
+          "rerun": "^tempest\\.api\\.compute\\.servers\\.test_servers\\.ServersTestJSON\\.test_update_server_name_in_stop_state(\\[.*\\])?$"
+        },
+        {
+          "class": "tempest.api.compute.servers.test_servers.ServersTestJSON",
+          "name": "test_update_server_name_in_stop_state",
+          "options": "",
+          "uuid": "",
+          "run": "run_2.log",
+          "status": "FAIL",
+          "mark": "",
+          "message": "TimeoutException: Request timed out",
+          "time": 8.91,
+          "rerun": "^tempest\\.api\\.compute\\.servers\\.test_servers\\.ServersTestJSON\\.test_update_server_name_in_stop_state(\\[.*\\])?$"
+        }
+      ]
+    },
+    {
+      "kind": "fail",
+      "key": "MismatchError: '<name>' != '<name>'",
+      "example": "MismatchError: '10.0.0.254' != '10.0.0.1'",
+      "anchor": "fail-e70c43b2",
+      "exception": "MismatchError",
+      "service": "network",
+      "runs": [
+        "run_1.log"
+      ],
+      "known": false,
+      "issue": null,
+      "tests": [
+        {
+          "class": "tempest.api.network.test_networks.NetworksTestJSON",
+          "name": "test_update_subnet_gw_dns_host_routes_dhcp",
+          "options": "",
+          "uuid": "",
+          "run": "run_1.log",
+          "status": "FAIL",
+          "mark": "",
+          "message": "MismatchError: '10.0.0.254' != '10.0.0.1'",
+          "time": 2.98,
+          "rerun": "^tempest\\.api\\.network\\.test_networks\\.NetworksTestJSON\\.test_update_subnet_gw_dns_host_routes_dhcp(\\[.*\\])?$"
+        }
+      ]
+    },
+    {
+      "kind": "fail",
+      "key": "MismatchError: <N> != <N>",
+      "example": "MismatchError: 5120 != 51200",
+      "anchor": "fail-d6d4e79b",
+      "exception": "MismatchError",
+      "service": "compute",
+      "runs": [
+        "run_3.log"
+      ],
+      "known": false,
+      "issue": null,
+      "tests": [
+        {
+          "class": "tempest.api.compute.admin.test_quotas.QuotasAdminTestJSON",
+          "name": "test_get_updated_quotas",
+          "options": "",
+          "uuid": "",
+          "run": "run_3.log",
+          "status": "FAIL",
+          "mark": "",
+          "message": "MismatchError: 5120 != 51200",
+          "time": 0.66,
+          "rerun": "^tempest\\.api\\.compute\\.admin\\.test_quotas\\.QuotasAdminTestJSON\\.test_get_updated_quotas(\\[.*\\])?$"
+        }
+      ]
+    },
+    {
+      "kind": "fail",
+      "key": "NotFound: Object not found",
+      "example": "NotFound: Object not found",
+      "anchor": "fail-cb04804f",
+      "exception": "NotFound",
+      "service": "identity",
+      "runs": [
+        "run_4.log"
+      ],
+      "known": true,
+      "issue": {
+        "pattern": "NotFound: Object not found",
+        "link": "https://bugs.example.com/1",
+        "line": 2
+      },
+      "tests": [
+        {
+          "class": "tempest.api.identity.admin.test_users.UsersTestJSON",
+          "name": "test_delete_user",
+          "options": "",
+          "uuid": "",
+          "run": "run_4.log",
+          "status": "FAIL",
+          "mark": "new",
+          "message": "NotFound: Object not found",
+          "time": 3.93,
+          "rerun": "^tempest\\.api\\.identity\\.admin\\.test_users\\.UsersTestJSON\\.test_delete_user(\\[.*\\])?$"
+        }
+      ]
+    },
+    {
+      "kind": "skip",
+      "key": "No reason given",
+      "example": "No reason given",
+      "anchor": "skip-35e691fb",
+      "exception": "Other",
+      "service": "compute",
+      "runs": [
+        "run_1.log",
+        "run_2.log",
+        "run_3.log",
+        "run_4.log"
+      ],
+      "known": null,
+      "issue": null,
+      "tests": [
+        {
+          "class": "tempest.api.compute.servers.test_servers.ServersTestJSON",
+          "name": "test_create_server_with_ipv6_addr_only",
+          "options": "",
+          "uuid": "",
+          "run": "run_1.log",
+          "status": "SKIP",
+          "mark": "",
+          "message": "No reason given",
+          "time": 0.0,
+          "rerun": "^tempest\\.api\\.compute\\.servers\\.test_servers\\.ServersTestJSON\\.test_create_server_with_ipv6_addr_only(\\[.*\\])?$"
+        },
+        {
+          "class": "tempest.api.identity.admin.test_users.UsersTestJSON",
+          "name": "test_list_users_with_roles_for_tenant",
+          "options": "",
+          "uuid": "",
+          "run": "run_1.log",
+          "status": "SKIP",
+          "mark": "",
+          "message": "No reason given",
+          "time": 0.0,
+          "rerun": "^tempest\\.api\\.identity\\.admin\\.test_users\\.UsersTestJSON\\.test_list_users_with_roles_for_tenant(\\[.*\\])?$"
+        },
+        {
+          "class": "tempest.api.compute.servers.test_servers.ServersTestJSON",
+          "name": "test_create_server_with_ipv6_addr_only",
+          "options": "",
+          "uuid": "",
+          "run": "run_2.log",
+          "status": "SKIP",
+          "mark": "",
+          "message": "No reason given",
+          "time": 0.0,
+          "rerun": "^tempest\\.api\\.compute\\.servers\\.test_servers\\.ServersTestJSON\\.test_create_server_with_ipv6_addr_only(\\[.*\\])?$"
+        },
+        {
+          "class": "tempest.api.compute.servers.test_servers.ServersTestJSON",
+          "name": "test_create_server_with_ipv6_addr_only",
+          "options": "",
+          "uuid": "",
+          "run": "run_3.log",
+          "status": "SKIP",
+          "mark": "",
+          "message": "No reason given",
+          "time": 0.0,
+          "rerun": "^tempest\\.api\\.compute\\.servers\\.test_servers\\.ServersTestJSON\\.test_create_server_with_ipv6_addr_only(\\[.*\\])?$"
+        },
+        {
+          "class": "tempest.api.compute.servers.test_servers.ServersTestJSON",
+          "name": "test_create_server_with_ipv6_addr_only",
+          "options": "",
+          "uuid": "",
+          "run": "run_4.log",
+          "status": "SKIP",
+          "mark": "",
+          "message": "No reason given",
+          "time": 0.0,
+          "rerun": "^tempest\\.api\\.compute\\.servers\\.test_servers\\.ServersTestJSON\\.test_create_server_with_ipv6_addr_only(\\[.*\\])?$"
+        }
+      ]
+    },
+    {
+      "kind": "fixed",
+      "key": "MismatchError: <N> != <N>",
+      "example": "MismatchError: 5120 != 51200",
+      "anchor": "fixed-d6d4e79b",
+      "exception": "MismatchError",
+      "service": "compute",
+      "runs": [
+        "run_3.log"
+      ],
+      "known": null,
+      "issue": null,
+      "tests": [
+        {
+          "class": "tempest.api.compute.admin.test_quotas.QuotasAdminTestJSON",
+          "name": "test_get_updated_quotas",
+          "options": "",
+          "uuid": "",
+          "run": "run_3.log",
+          "status": "FAIL",
+          "mark": "fixed",
+          "message": "MismatchError: 5120 != 51200",
+          "time": 0.66,
+          "rerun": "^tempest\\.api\\.compute\\.admin\\.test_quotas\\.QuotasAdminTestJSON\\.test_get_updated_quotas(\\[.*\\])?$"
+        }
+      ]
+    }
+  ]
+}
