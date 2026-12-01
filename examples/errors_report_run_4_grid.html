@@ -98,6 +98,7 @@
   .kind.fail { --kind: var(--fail); }
   .kind.error { --kind: var(--error); }
   .kind.skip { --kind: var(--skip); }
+  .kind.fixed { --kind: var(--pass); }
   .kind > h2 {
     position: sticky; inset-block-start: 0; z-index: 2;
     margin: 0; padding: 6px 8px;
@@ -141,6 +142,17 @@
   .group[open] .chevron::before { rotate: 45deg; }
   .message { font-weight: bold; overflow-wrap: anywhere; white-space: pre-wrap; }
   .example { display: block; margin-block-start: 2px; font-weight: normal; color: var(--muted); }
+  .mark {
+    display: inline-block; margin-inline-end: 6px; padding: 0 6px; border-radius: 999px;
+    font-size: 0.8em; font-weight: bold; white-space: nowrap;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+    &:is(.new, .unknown) { background: var(--fail); border-color: var(--fail); color: #fff; }
+    &.fixed { background: var(--pass); border-color: var(--pass); color: #fff; }
+    & a { color: inherit; }
+  }
+  .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin-block-start: 3px; font-weight: normal; }
+  .in-runs { font-size: 0.8em; font-weight: normal; color: var(--muted); }
+  .run { font-size: 0.85em; color: var(--muted); }
   .count {
     display: flex; align-items: center; justify-content: center; gap: 4px;
     & .link { color: var(--muted); text-decoration: none; &:hover { color: var(--fg); } }
@@ -232,6 +244,7 @@
   }());
   </script>
 </div>
+
 
 <p class="runs">
 run_4.log &middot; 23/11/2026 22:08 GMT</p>

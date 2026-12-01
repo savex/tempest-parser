@@ -1,16 +1,25 @@
 """Failures, errors and skips grouped by their main message, for the errors reports."""
 import hashlib
+import os
 import re
-from collections.abc import Iterable
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from tempest_parser.const import Status
 from tempest_parser.manager.models import Result
 from tempest_parser.manager.test_manager import TestsManager
+from tempest_parser.reports.known_issues import KnownIssue, find_known
 
 NO_MESSAGE = "Fail message can't be extracted"
 # the main message of a skip without a reason
 NO_REASON = "No reason given"
+
+# marks of the last run's failures when the report has several runs
+NEW = "new"            # not failed in the run before
+RECURRING = "recurring"  # failed in the run before too
+FIXED = "fixed"        # failed in the run before, passed in the last run
+
+_FAILED = (Status.FAIL, Status.ERROR)
 
 # an exception line: a (dotted) name, a colon and text, as Python prints the end of a trace
 _EXCEPTION_LINE_RE = re.compile(r"[A-Za-z_][\w.]*: \S")
@@ -40,6 +49,15 @@ class ErrorEntry:
     result: Result
     # the test's own main message (see split_message)
     message: str = ""
+    # the run the result comes from
+    run: str = ""
+    # NEW, RECURRING or FIXED (several runs only), else ""
+    mark: str = ""
+
+    @property
+    def run_file(self) -> str:
+        """The run's file name (runs are named after their file or folder)."""
+        return os.path.basename(self.run)
 
     @property
     def time(self) -> float | None:
@@ -66,6 +84,13 @@ class ErrorGroup:
     # the group's anchor in the report: the kind and a short hash of the key
     anchor: str
     tests: list[ErrorEntry] = field(default_factory=list)
+    # the known issue whose pattern matches the key or the example (see mark_known)
+    known: KnownIssue | None = None
+
+    @property
+    def runs(self) -> list[str]:
+        """The file names of the runs the group's tests come from, in report order."""
+        return list(dict.fromkeys(entry.run_file for entry in self.tests))
 
 
 Groups = dict[str, ErrorGroup]
@@ -74,10 +99,12 @@ Groups = dict[str, ErrorGroup]
 @dataclass(slots=True)
 class ErrorGroups:
     """{key: group} of the FAIL, ERROR and SKIP results; the groups with the most tests first,
-    then by key."""
+    then by key. `fixed`: with several runs, the failures of the run before the last that
+    passed in the last run."""
     fails: Groups = field(default_factory=dict)
     errors: Groups = field(default_factory=dict)
     skips: Groups = field(default_factory=dict)
+    fixed: Groups = field(default_factory=dict)
 
 
 def message_key(message: str) -> str:
@@ -136,35 +163,73 @@ def _largest_first(groups: Groups) -> Groups:
     return dict(sorted(groups.items(), key=lambda item: (-len(item[1].tests), item[0])))
 
 
-def group_by_message(tm: TestsManager, runs: Iterable[str]) -> ErrorGroups:
+def _status(result: Result | None) -> str:
+    return result.result.upper() if result is not None else ""
+
+
+class _Grouper:
+    """Adds entries to groups by the key of their main message, with unique anchors."""
+
+    def __init__(self) -> None:
+        self.used: set[str] = set()
+
+    def add(self, target: Groups, kind: str, class_name: str, test_name: str, uuid: str,
+            options: str, result: Result, run: str, mark: str = "") -> None:
+        message, details, additional = split_message(result)
+        key = message_key(message)
+        group = target.get(key)
+        if group is None:
+            name = anchor(kind, key)
+            # keys whose hashes start alike get -2, -3, ...
+            unique, n = name, 1
+            while unique in self.used:
+                n += 1
+                unique = f"{name}-{n}"
+            self.used.add(unique)
+            group = target[key] = ErrorGroup(key, message, unique)
+        group.tests.append(ErrorEntry(class_name, test_name, uuid, options, details,
+                                      additional, result, message, run, mark))
+
+
+def group_by_message(tm: TestsManager, runs: Sequence[str]) -> ErrorGroups:
     """The FAIL, ERROR and SKIP results of the given runs grouped by the key of their main message
     (see split_message and message_key). Groups with the most tests come first; in a group, runs
-    are in the order given, then classes and tests as stored."""
+    are in the order given, then classes and tests as stored.
+
+    With several runs, the last run's failures (FAIL or ERROR) are marked NEW or RECURRING by the
+    run before it, and that run's failures that are OK in the last run are grouped in `fixed`."""
     groups = ErrorGroups()
     kinds = {Status.FAIL: ("fail", groups.fails), Status.ERROR: ("error", groups.errors),
              Status.SKIP: ("skip", groups.skips)}
-    used: set[str] = set()
+    grouper = _Grouper()
+    last, before = (runs[-1], runs[-2]) if len(runs) > 1 else ("", "")
     for run in runs:
         for class_name, tests in tm.tests.items():
             for test in tests:
                 result = test.results.get(run)
-                if result is None or result.result.upper() not in kinds:
+                status = _status(result)
+                if result is None or status not in kinds:
                     continue
-                kind, target = kinds[Status(result.result.upper())]
-                message, details, additional = split_message(result)
-                key = message_key(message)
-                group = target.get(key)
-                if group is None:
-                    name = anchor(kind, key)
-                    # keys whose hashes start alike get -2, -3, ...
-                    unique, n = name, 1
-                    while unique in used:
-                        n += 1
-                        unique = f"{name}-{n}"
-                    used.add(unique)
-                    group = target[key] = ErrorGroup(key, message, unique)
-                group.tests.append(ErrorEntry(
-                    class_name, test.test_name, test.uuid, test.test_options, details,
-                    additional, result, message))
+                mark = ""
+                if run == last and status in _FAILED:
+                    mark = RECURRING if _status(test.results.get(before)) in _FAILED else NEW
+                kind, target = kinds[Status(status)]
+                grouper.add(target, kind, class_name, test.test_name, test.uuid,
+                            test.test_options, result, run, mark)
+    if last:
+        for class_name, tests in tm.tests.items():
+            for test in tests:
+                previous = test.results.get(before)
+                if (previous is not None and _status(previous) in _FAILED
+                        and _status(test.results.get(last)) == Status.OK):
+                    grouper.add(groups.fixed, FIXED, class_name, test.test_name, test.uuid,
+                                test.test_options, previous, before, FIXED)
     return ErrorGroups(_largest_first(groups.fails), _largest_first(groups.errors),
-                       _largest_first(groups.skips))
+                       _largest_first(groups.skips), _largest_first(groups.fixed))
+
+
+def mark_known(groups: ErrorGroups, issues: tuple[KnownIssue, ...]) -> None:
+    """Set each fail and error group's known issue: the first whose pattern is found in the
+    group's key or example."""
+    for group in [*groups.fails.values(), *groups.errors.values()]:
+        group.known = find_known(issues, group.key, group.example)

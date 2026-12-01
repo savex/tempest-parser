@@ -63,12 +63,14 @@ def test_errors_report_groups_messages(data_file):
 def test_errors_grid_report():
     html = reporter.HTMLErrorsGridReport()(_two_runs())
     assert "<table" not in html and "<td" not in html
-    # run1: test_b failed ("boom"), test_c skipped in run2 ("why"); one group each
-    assert html.count('<details class="group" id=') == 2
-    assert '<span class="message">boom</span>' in html
-    assert '<span class="message">why</span>' in html
+    # run1: test_b failed ("boom"), test_c skipped in run2 ("why"); one group each, and test_b
+    # passed in run2, so it is fixed too
+    assert html.count('<details class="group" id=') == 3
+    assert '<h2>Fixed: 1</h2>' in html
+    assert '<span class="message">boom<span class="marks">' in html
+    assert '<span class="message">why<span class="marks">' in html
     assert '<h2>Unique fails: 1</h2>' in html and '<h2>Unique skips: 1</h2>' in html
-    assert f'<span class="name">{SERVERS}.test_b</span>' in html
+    assert f'<span class="name">{SERVERS}.test_b <span class="run">run1</span></span>' in html
     assert '<div class="time">1m 10s</div>' in html
     assert 'id="theme-dark"' in html
 

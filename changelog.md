@@ -25,6 +25,12 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   unknown value is an error naming where it came from (plan item 32).
 - Grid reports end with a line pointing old browsers to `--html-layout table`.
 - Errors report: an **Errors** section for `ERROR` results, between fails and skips (plan item 36).
+- Errors report of several runs: `-e` takes a folder. Each group lists its runs; the last run's
+  failures are marked **new** or **recurring** against the run before, and a **Fixed** section lists
+  the failures of the run before that passed in the last run (plan item 44).
+- `--known-issues FILE` and the config key `known_issues`: lines of `pattern<TAB>link` mark the errors
+  report's failure groups **known** (with the link) or **unknown**; `--fail-on-unknown` exits with code
+  3 when a failure of the last run matches no known issue (plan item 45).
 - Errors report: each test's whole trace, folded; each group has a link of its own
   (`#fail-1a2b3c4d`), which stays the same for the same message, and opening it opens the group
   (plan item 43).

@@ -244,7 +244,6 @@ def test_include_required(tmp_path):
 
 @pytest.mark.parametrize("args, message", [
     (["/no/such/path"], b"not exists"),
-    (["-e", "x.html", DATA_DIR], b"require single file"),
     ([os.path.join(DATA_DIR, "baseline.list")], b"not supported"),
     # fixed: a missing config file stopped with a traceback
     (["--config-file", os.path.join(DATA_DIR, "none.conf"), os.path.join(DATA_DIR, "tempest.xml")],
@@ -254,6 +253,72 @@ def test_errors_exit_1(tmp_path, args, message):
     result = tparser(*args)
     assert result.returncode == 1
     assert message in result.stdout
+
+
+def test_errors_report_of_a_folder(tmp_path):
+    out = tmp_path / "errors.html"
+    result = tparser("-e", out, os.path.join(DATA_DIR, "trending"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = out.read_text(encoding="utf-8")
+    assert text.count('<span class="mark new">new</span>') == 2
+    assert "<h2>Fixed: 1</h2>" in text and "run_1.log, run_2.log" in text
+
+
+def _known(tmp_path, text):
+    path = tmp_path / "known.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_known_issues_and_fail_on_unknown(tmp_path):
+    folder = os.path.join(DATA_DIR, "trending")
+    out = tmp_path / "errors.html"
+    # run_4 fails with Conflict and NotFound; only NotFound is known
+    known = _known(tmp_path, "# known issues\nNotFound\thttps://bugs.example.com/1\n")
+    result = tparser("--known-issues", known, "--fail-on-unknown", "-e", out, folder)
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert b"Unknown: Conflict: An object with that identifier already exists" in result.stdout
+    assert b"1 failure group(s) of run_4.log match no known issue" in result.stdout
+    assert 'href="https://bugs.example.com/1"' in out.read_text(encoding="utf-8")
+    # both known: exit 0; the report isn't needed
+    known = _known(tmp_path, "NotFound\thttps://bugs.example.com/1\nConflict\n")
+    result = tparser("--known-issues", known, "--fail-on-unknown", folder)
+    assert result.returncode == 0, result.stdout + result.stderr
+    # failures of older runs don't count
+    known = _known(tmp_path, "NotFound|Conflict\n")
+    assert tparser("--known-issues", known, "--fail-on-unknown", folder).returncode == 0
+    # without known issues every failure is unknown
+    assert tparser("--fail-on-unknown", folder).returncode == 3
+    # a run without failures
+    run = os.path.join(DATA_DIR, "tempest.xml")
+    assert tparser("--omit-status", "FAIL", "--fail-on-unknown", run).returncode == 0
+
+
+def test_known_issues_from_the_config(tmp_path):
+    _known(tmp_path, "NotFound\nConflict\n")
+    conf = tmp_path / "c.conf"
+    conf.write_text("[ParserConfig]\nknown_issues=known.txt\n", encoding="utf-8")
+    result = tparser("--config-file", conf, "--fail-on-unknown",
+                     os.path.join(DATA_DIR, "trending"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert b"Loaded 2 known issue(s)" in result.stdout
+
+
+@pytest.mark.parametrize("text, message", [
+    ("NotFound\tlink\n(unclosed\tlink\n", b"known.txt:2: bad pattern '(unclosed'"),
+    ("\tlink\n", b"known.txt:1: empty pattern"),
+])
+def test_known_issues_bad_lines(tmp_path, text, message):
+    result = tparser("--known-issues", _known(tmp_path, text), "-e", tmp_path / "e.html",
+                     os.path.join(DATA_DIR, "tempest.xml"))
+    assert result.returncode == 1
+    assert message in result.stdout
+
+
+def test_known_issues_missing_file(tmp_path):
+    result = tparser("--known-issues", tmp_path / "none.txt", os.path.join(DATA_DIR, "tempest.xml"))
+    assert result.returncode == 1
+    assert b"Known issues file not found" in result.stdout
 
 
 def test_unknown_format_exit_2():

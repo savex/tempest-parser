@@ -1,0 +1,3 @@
+# Known issues of the example runs: a regular expression, a tab, a link
+NotFound: Object not found	https://bugs.example.com/1
+TimeoutException	sample-bug-2

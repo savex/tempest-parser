@@ -1,3 +1,5 @@
+import os
+import re
 from datetime import UTC, datetime
 
 import pytest
@@ -5,18 +7,24 @@ import pytest
 from tempest_parser.manager.models import Result
 from tempest_parser.manager.names import TestId
 from tempest_parser.manager.test_manager import TestsManager
+from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports import reporter
 from tempest_parser.reports.errors import (
+    FIXED,
+    NEW,
     NO_MESSAGE,
     NO_REASON,
+    RECURRING,
     ErrorEntry,
     anchor,
     group_by_message,
+    mark_known,
     message_key,
     split_message,
 )
+from tempest_parser.reports.known_issues import KnownIssue
 
-from ..conftest import PORTS, SERVERS
+from ..conftest import DATA_DIR, PORTS, SERVERS
 
 DATE = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -86,7 +94,7 @@ def test_group_by_message():
     assert list(groups.fails) == ["ValueError: bad", "ValueError: worse"]
     (first,) = groups.fails["ValueError: bad"].tests
     assert first == ErrorEntry(SERVERS, "test_a", "", "(x)", "", ("ValueError: bad",), failure,
-                               "ValueError: bad")
+                               "ValueError: bad", "run1")
     assert (first.time, first.slowest, first.trace) == (1.0, False, "ValueError: bad")
     assert groups.fails["ValueError: worse"].tests[0].result.time == 2.0
     assert [(e.test_class, e.test_name) for e in groups.skips["sample reason"].tests] == \
@@ -95,6 +103,72 @@ def test_group_by_message():
     assert [e.result.result for e in groups.errors["setup broke"].tests] == ["ERROR"]
     # only the runs asked for
     assert group_by_message(tm, ["run2"]).skips == {}
+
+
+def _trending(count):
+    """The first `count` runs of tests/data/trending."""
+    tm = TestsManager()
+    folder = os.path.join(DATA_DIR, "trending")
+    for name in sorted(os.listdir(folder))[:count]:
+        with open(os.path.join(folder, name), encoding="utf-8") as stream:
+            TempestLogParser(tm, stream).parse()
+    return tm, [run.name for run in tm.get_sorted_executions()]
+
+
+def _marks(groups):
+    return sorted((entry.test_name, entry.run_file, entry.mark)
+                  for kind in (groups.fails, groups.errors, groups.skips, groups.fixed)
+                  for group in kind.values() for entry in group.tests if entry.mark)
+
+
+def test_marks_of_the_last_run():
+    tm, runs = _trending(2)
+    groups = group_by_message(tm, runs)
+    # run_2 against run_1: failed in both, failed in run_2 only, failed in run_1 and passed now
+    assert _marks(groups) == [
+        ("test_create_delete_subnet_with_dhcp_enabled", "run_2.log", NEW),
+        ("test_update_server_name_in_stop_state", "run_2.log", RECURRING),
+        ("test_update_subnet_gw_dns_host_routes_dhcp", "run_1.log", FIXED),
+    ]
+    # the fixed failure is grouped by its message in the run before
+    (fixed,) = groups.fixed.values()
+    assert fixed.anchor.startswith("fixed-") and fixed.example.startswith("MismatchError")
+    # a group lists the runs its tests come from
+    timeout = groups.fails["TimeoutException: Request timed out"]
+    assert timeout.runs == ["run_1.log", "run_2.log"]
+
+
+def test_marks_of_the_folder():
+    tm, runs = _trending(4)
+    assert _marks(group_by_message(tm, runs)) == [
+        ("test_create_delete_subnet_with_dhcp_enabled", "run_4.log", NEW),
+        ("test_delete_user", "run_4.log", NEW),
+        ("test_get_updated_quotas", "run_3.log", FIXED),
+    ]
+
+
+def test_one_run_has_no_marks():
+    tm, runs = _trending(4)
+    groups = group_by_message(tm, runs[-1:])
+    assert _marks(groups) == [] and groups.fixed == {}
+
+
+def test_mark_known():
+    tm = _manager()
+    tm.add_result("run1", TestId(SERVERS, "test_a"),
+                  Result("FAIL", 1.0, trace="NotFound: Server 10.0.0.1"))
+    tm.add_result("run1", TestId(SERVERS, "test_b"), Result("ERROR", 1.0, "setup broke"))
+    tm.add_result("run1", TestId(PORTS, "test_c"), Result("SKIP", 0.0, "setup broke"))
+    groups = group_by_message(tm, ["run1"])
+    by_key = KnownIssue(re.compile(r"Server <ip>"), "https://bugs.example.com/1", 1)
+    by_example = KnownIssue(re.compile(r"10\.0\.0\.1"), "", 2)
+    mark_known(groups, (by_key, by_example))
+    assert groups.fails["NotFound: Server <ip>"].known is by_key
+    assert groups.errors["setup broke"].known is None
+    # skips aren't matched
+    assert groups.skips["setup broke"].known is None
+    mark_known(groups, (by_example,))
+    assert groups.fails["NotFound: Server <ip>"].known is by_example
 
 
 def test_largest_groups_first():
@@ -200,6 +274,42 @@ def test_folded_traces_and_group_links(report):
             ) in html
     # the same input gives the same anchors
     assert report()(tm) == html
+
+
+@pytest.mark.parametrize("report", [reporter.HTMLErrorsReport, reporter.HTMLErrorsGridReport])
+def test_known_and_unknown_marks(report):
+    tm = _manager()
+    tm.add_result("run1", TestId(SERVERS, "test_a"), Result("FAIL", 1.0, "known <one>"))
+    tm.add_result("run1", TestId(SERVERS, "test_b"), Result("FAIL", 1.0, "known two"))
+    tm.add_result("run1", TestId(SERVERS, "test_c"), Result("ERROR", 1.0, "new problem"))
+    issues = (KnownIssue(re.compile("one"), "https://bugs.example.com/1?a=1&b=2", 1),
+              KnownIssue(re.compile("two"), "sample-bug-2", 2),
+              KnownIssue(re.compile("neither"), "javascript:alert(1)", 3))
+    html = report(issues)(tm)
+    # a web link is a link, other text is shown as is
+    assert ('<span class="mark known">known: <a href="https://bugs.example.com/1?a=1&amp;b=2">'
+            'https://bugs.example.com/1?a=1&amp;b=2</a></span>') in html
+    assert '<span class="mark known">known: sample-bug-2</span>' in html
+    assert html.count('<span class="mark unknown">unknown</span>') == 1
+    assert 'href="javascript' not in html
+    # without known issues: no marks
+    plain = report()(tm)
+    assert 'class="mark ' not in plain
+
+
+@pytest.mark.parametrize("report", [reporter.HTMLErrorsReport, reporter.HTMLErrorsGridReport])
+def test_several_runs_in_the_report(report):
+    tm, _ = _trending(2)
+    html = report()(tm)
+    for text in ('<span class="mark new">new</span>',
+                 '<span class="mark recurring">recurring</span>',
+                 '<span class="mark fixed">fixed</span>', "<h2>Fixed: 1</h2>",
+                 "run_1.log, run_2.log", '<span class="run">run_2.log</span>'):
+        assert text in html, text
+    # one run: no Fixed section, no run names in the groups
+    single, _ = _trending(1)
+    html = report()(single)
+    assert "Fixed" not in html and 'class="run"' not in html
 
 
 def test_blank_trace_lines_left_out():

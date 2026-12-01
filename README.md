@@ -45,6 +45,7 @@ with **source**.
 | Trending, table, without messages | `tparser -r trending.html --html-layout table runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) |
 | Unique errors (grid) | `tparser -e errors.html run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) |
 | Unique errors, table | `tparser -e errors.html --html-layout table run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) |
+| Unique errors of 4 runs, known issues | `tparser -e errors.html --known-issues known_issues.txt trending` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_trending_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_trending_grid.html) |
 
 **Trending report** (`-r`), here in dark mode: one row per test, one column per run, with each run's
 totals, times under the statuses (the slowest in bold) and a filter bar. The header and test names stay
@@ -124,11 +125,35 @@ To keep tables without changing every command, set `TPARSER_HTML_LAYOUT=table` (
 `default_html_layout=table` in the config file. The option wins over the variable, and the variable over
 the config.
 
-To avoid scrolling the report back and forth, you can produce a unique errors report (see below).
-Note that it needs a single test run file:
+To avoid scrolling the report back and forth, you can produce a unique errors report (see below) of a
+single run:
 
 ```bash
 tparser -e errors.html single_run.json
+```
+
+or of a folder of runs, where each failure of the last run is marked **new** (it didn't fail in the run
+before) or **recurring**, and a **Fixed** section lists the failures of the run before that passed in
+the last run:
+
+```bash
+tparser -e errors.html runs_folder
+```
+
+A known issues file marks each failure group as **known** (with its link) or **unknown**. Each line is
+a regular expression, searched in the group's message, then a tab and a link (or any text):
+
+```text
+# lines starting with # are comments
+NotFound: Object not found	https://bugs.example.com/1
+TimeoutException	sample-bug-2
+```
+
+`--fail-on-unknown` exits with code 3 when a failure (`FAIL` or `ERROR`) of the last run matches no known
+issue, so a CI step fails only on new problems:
+
+```bash
+tparser -e errors.html --known-issues known.txt --fail-on-unknown runs_folder
 ```
 
 This report groups FAILs, ERRORs and SKIPs by their main message to produce lists of unique failures,
@@ -187,7 +212,9 @@ stestr last --subunit | tparser -r trending.html -j summary.json --fail-on FAIL 
 | `-r, --html-trending-filename` | Write the HTML trending report. |
 | `--xml-time-unit` | Unit of XML test times, `s` or `ms`. Without it, a file with whole numbers only is read as milliseconds. |
 | `--html-layout` | HTML report layout (`-r` and `-e`): `grid` (CSS grid, sticky headers, light / dark switch; the default) or `table` (for old browsers). Default: `TPARSER_HTML_LAYOUT`, else the config's `default_html_layout`, else `grid`. |
-| `-e, --html-errors-filename` | Write the HTML unique errors report (single file input only). |
+| `-e, --html-errors-filename` | Write the HTML unique errors report. With a folder of runs, the last run's failures are marked new or recurring and the fixed ones get a section. |
+| `--known-issues` | Known issues file for the errors report (lines of `pattern<TAB>link`). Default: the config's `known_issues`. |
+| `--fail-on-unknown` | Exit with code 3 when a failure of the last run matches no known issue. |
 | `-c, --csv-file` | Write the CSV report. |
 | `-j, --json-file` | Write a JSON summary: per run its name, file, date, counts per status, tests missing from the run (`na`) and not in the baseline (`added`), and total time. |
 | `--fail-on` | Exit with code 3 when any run has a test with this status (`FAIL`, `ERROR`, ...). Repeatable. |

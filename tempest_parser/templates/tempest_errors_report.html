@@ -59,6 +59,22 @@
         details.fail > summary > .message { background: var(--fail); color: #fff; }
         details.error > summary > .message { background: var(--error); color: #000; }
         details.skip > summary > .message { background: var(--skip); color: #000; font-size: small; }
+        details.fixed > summary > .message { background: var(--pass); color: #000; }
+        .mark {
+            display: inline-block;
+            padding: 0 4px;
+            border: 1px solid var(--line);
+            background: var(--bg);
+            color: var(--fg);
+            font-weight: bold;
+            font-size: xx-small;
+        }
+        .marks { display: block; margin-top: 3px; font-weight: normal; }
+        .message .mark, .message .runs { margin: 2px 6px 0 0; }
+        .message .runs { display: inline-block; font-size: xx-small; opacity: 0.85; }
+        .mark.new, .mark.unknown { background: var(--fail); color: #fff; }
+        .mark.fixed { background: var(--pass); color: #000; }
+        .run { color: var(--muted); font-size: xx-small; }
 
         table.report {
             border-collapse: collapse;
@@ -105,18 +121,35 @@
 </head>
 <body>
 
+{% macro marks(css, group) -%}
+{%- if (known_issues and css in ("fail", "error")) or several_runs %}<span class="marks">{% endif -%}
+{%- if known_issues and css in ("fail", "error") -%}
+{%- if group.known -%}
+<span class="mark known">known
+{%- if group.known.link %}: {% if group.known.web_link -%}
+<a href="{{ group.known.link }}">{{ group.known.link }}</a>
+{%- else %}{{ group.known.link }}{% endif %}{% endif -%}
+</span>
+{%- else -%}
+<span class="mark unknown">unknown</span>
+{%- endif -%}
+{%- endif -%}
+{%- if several_runs %}<span class="runs">{{ group.runs | join(", ") }}</span>{% endif -%}
+{%- if (known_issues and css in ("fail", "error")) or several_runs %}</span>{% endif -%}
+{%- endmacro %}
+
 {% macro kind(css, title, groups) %}
 <h2>{{ title }}: {{ groups | length }}</h2>
 {% for group in groups.values() %}
 <details class="group {{ css }}" id="{{ group.anchor }}">
-    <summary><span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}</span><span class="count" title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></summary>
+    <summary><span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}{{ marks(css, group) }}</span><span class="count" title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></summary>
     <table class="report">
         <tbody>
         {% for test in group.tests %}
         <tr>
             <td class="num">{{ loop.index }}</td>
             <td>
-                <div class="test_name">{{ test.test_class }}.{{ test.test_name }}{{ test.test_options }}</div>
+                <div class="test_name">{% if test.mark %}<span class="mark {{ test.mark }}">{{ test.mark }}</span> {% endif %}{{ test.test_class }}.{{ test.test_name }}{{ test.test_options }}{% if several_runs %} <span class="run">{{ test.run_file }}</span>{% endif %}</div>
                 {% if test.uuid %}<div class="parameters">{{ test.uuid }}</div>{% endif %}
                 {% if test.trace_details %}<div class="parameters">{{ test.trace_details }}</div>{% endif %}
                 {% for line in test.trace_additional %}<div class="parameters">{{ line }}</div>{% endfor %}
@@ -137,6 +170,9 @@
 {{ kind("fail", "Unique fails", fails) }}
 {{ kind("error", "Unique errors", errors) }}
 {{ kind("skip", "Unique skips", skips) }}
+{% if several_runs %}
+{{ kind("fixed", "Fixed", fixed) }}
+{% endif %}
 
 <script>
 // a link to a group (#fail-1a2b3c4d) opens it

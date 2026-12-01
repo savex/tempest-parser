@@ -24,6 +24,7 @@
   .kind.fail { --kind: var(--fail); }
   .kind.error { --kind: var(--error); }
   .kind.skip { --kind: var(--skip); }
+  .kind.fixed { --kind: var(--pass); }
   .kind > h2 {
     position: sticky; inset-block-start: 0; z-index: 2;
     margin: 0; padding: 6px 8px;
@@ -67,6 +68,17 @@
   .group[open] .chevron::before { rotate: 45deg; }
   .message { font-weight: bold; overflow-wrap: anywhere; white-space: pre-wrap; }
   .example { display: block; margin-block-start: 2px; font-weight: normal; color: var(--muted); }
+  .mark {
+    display: inline-block; margin-inline-end: 6px; padding: 0 6px; border-radius: 999px;
+    font-size: 0.8em; font-weight: bold; white-space: nowrap;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+    &:is(.new, .unknown) { background: var(--fail); border-color: var(--fail); color: #fff; }
+    &.fixed { background: var(--pass); border-color: var(--pass); color: #fff; }
+    & a { color: inherit; }
+  }
+  .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin-block-start: 3px; font-weight: normal; }
+  .in-runs { font-size: 0.8em; font-weight: normal; color: var(--muted); }
+  .run { font-size: 0.85em; color: var(--muted); }
   .count {
     display: flex; align-items: center; justify-content: center; gap: 4px;
     & .link { color: var(--muted); text-decoration: none; &:hover { color: var(--fg); } }
@@ -124,6 +136,23 @@
 {% endblock %}
 
 {% block body %}
+{% macro marks(css, group) -%}
+{%- if (known_issues and css in ("fail", "error")) or several_runs %}<span class="marks">{% endif -%}
+{%- if known_issues and css in ("fail", "error") -%}
+{%- if group.known -%}
+<span class="mark known">known
+{%- if group.known.link %}: {% if group.known.web_link -%}
+<a href="{{ group.known.link }}">{{ group.known.link }}</a>
+{%- else %}{{ group.known.link }}{% endif %}{% endif -%}
+</span>
+{%- else -%}
+<span class="mark unknown">unknown</span>
+{%- endif -%}
+{%- endif -%}
+{%- if several_runs %}<span class="in-runs">{{ group.runs | join(", ") }}</span>{% endif -%}
+{%- if (known_issues and css in ("fail", "error")) or several_runs %}</span>{% endif -%}
+{%- endmacro %}
+
 {% macro kind(css, title, groups) %}
 <section class="kind {{ css }}" id="{{ css }}s">
   <h2>{{ title }}: {{ groups | length }}</h2>
@@ -131,14 +160,14 @@
   <details class="group" id="{{ group.anchor }}">
     <summary>
       <span class="chevron"></span>
-      <span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}</span>
+      <span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}{{ marks(css, group) }}</span>
       <span class="count"><span title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></span>
     </summary>
     {% for test in group.tests %}
     <div class="row">
       <div class="num">{{ loop.index }}</div>
       <div class="test">
-        <span class="name">{{ test.test_class }}.{{ test.test_name }}{{ test.test_options }}</span>
+        <span class="name">{% if test.mark %}<span class="mark {{ test.mark }}">{{ test.mark }}</span> {% endif %}{{ test.test_class }}.{{ test.test_name }}{{ test.test_options }}{% if several_runs %} <span class="run">{{ test.run_file }}</span>{% endif %}</span>
         {% if test.uuid %}<span class="params">{{ test.uuid }}</span>{% endif %}
         {% if test.trace_details %}<span class="params">{{ test.trace_details }}</span>{% endif %}
         {% for line in test.trace_additional %}<span class="params">{{ line }}</span>{% endfor %}
@@ -161,6 +190,7 @@
   <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: {{ fails | length }}</a>
   <a class="kind-link" href="#errors" style="--kind: var(--error)">Unique errors: {{ errors | length }}</a>
   <a class="kind-link" href="#skips" style="--kind: var(--skip)">Unique skips: {{ skips | length }}</a>
+  {% if several_runs %}<a class="kind-link" href="#fixeds" style="--kind: var(--pass)">Fixed: {{ fixed | length }}</a>{% endif %}
 </nav>
 
 <!-- shown by the script at the end; without scripts the groups open and close on click -->
@@ -174,6 +204,9 @@
 {{ kind("fail", "Unique fails", fails) }}
 {{ kind("error", "Unique errors", errors) }}
 {{ kind("skip", "Unique skips", skips) }}
+{% if several_runs %}
+{{ kind("fixed", "Fixed", fixed) }}
+{% endif %}
 
 <script>
 // Rows hide when they don't match every word (message or test name); groups with no

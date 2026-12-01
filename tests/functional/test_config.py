@@ -32,6 +32,18 @@ def test_relative_list_is_under_the_package(tmp_path):
     assert load_config(path).test_list == resource_path("res", "other.list")
 
 
+def test_known_issues_path(tmp_path):
+    # relative: under the config file's folder; absolute: as is; empty: none
+    path = _conf(tmp_path, "[ParserConfig]\nknown_issues=known.txt\n")
+    assert load_config(path).known_issues == str(tmp_path / "known.txt")
+    absolute = str(tmp_path / "other" / "known.txt")
+    path = _conf(tmp_path, f"[ParserConfig]\nknown_issues={absolute}\n")
+    assert load_config(path).known_issues == absolute
+    path = _conf(tmp_path, "[ParserConfig]\nknown_issues= \n")
+    assert load_config(path).known_issues is None
+    assert load_config().known_issues is None
+
+
 @pytest.mark.parametrize("text", ["", "[ParserConfig]\n", "[Other]\ndefault_detailed=true\n"])
 def test_missing_keys_keep_defaults(tmp_path, text):
     assert load_config(_conf(tmp_path, text)) == Config()

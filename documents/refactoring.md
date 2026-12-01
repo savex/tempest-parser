@@ -4,7 +4,7 @@ Make the package easier to change: shorter functions, one place for each rule (s
 counts, package files), and one HTML layout as the default.
 Then make the unique errors report better for triage (items 36–47).
 
-Status: **steps 1–7 done** (items 26–41 and 43; 3.1.0 released); next: step 8 (items 44 and 45), then step 9 and release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–8 done** (items 26–41 and 43–45; 3.1.0 released); next: step 9 (items 42, 46 and 47), then release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -231,7 +231,7 @@ Messages like `Details: {u'message': u'...'}` are a printed Python dict.
 - Done when: a test finds the trace and a stable anchor; anchors don't change between runs of the
   same input.
 
-### 44. Several runs: new, recurring and fixed
+### 44. Several runs: new, recurring and fixed — done
 
 `-e` takes a single file only.
 
@@ -241,7 +241,7 @@ Messages like `Details: {u'message': u'...'}` are a printed Python dict.
 - Done when: functional tests cover the three marks on `tests/data/trending`; the smoke test runs `-e`
   on the folder.
 
-### 45. Known issues file
+### 45. Known issues file — done
 
 - `--known-issues FILE` (and a config key): lines of `pattern<TAB>link`; groups whose key or message
   matches show the link and a **known** mark, others stand out as unknown.

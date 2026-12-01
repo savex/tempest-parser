@@ -9,7 +9,7 @@ from importlib import metadata
 from typing import IO, Any, NoReturn, Protocol
 
 from tempest_parser.config import Config, ConfigError, load_config
-from tempest_parser.const import InputFormat
+from tempest_parser.const import REQUIRED_RUN, InputFormat
 from tempest_parser.manager.importers import (
     CSVImporter,
     JSONImporter,
@@ -22,11 +22,14 @@ from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports import reporter
 from tempest_parser.reports.csv_reporter import CSVReporter
+from tempest_parser.reports.errors import group_by_message, mark_known
 from tempest_parser.reports.json_reporter import JSONReporter, failing_results
+from tempest_parser.reports.known_issues import KnownIssue, KnownIssuesError, load_known_issues
 
 log = logging.getLogger("tempest_parser")
 
-# exit code when --fail-on finds results with the given statuses
+# exit code when --fail-on finds results with the given statuses, or --fail-on-unknown finds
+# failures that match no known issue
 EXIT_FAILED_TESTS = 3
 
 
@@ -225,7 +228,17 @@ def build_parser() -> MyParser:
              "else the config's default_html_layout, else grid")
     parser.add_argument(
         "-e", "--html-errors-filename",
-        help="Write the HTML unique errors report (single file input only)")
+        help="Write the HTML unique errors report. With several runs (a folder), the last run's "
+             "failures are marked new or recurring and the fixed ones get a section")
+    parser.add_argument(
+        "--known-issues", metavar="FILE",
+        help="Known issues for the errors report: lines of 'pattern<TAB>link', the pattern a "
+             "regular expression searched in each failure group's message. Default: the "
+             "config's known_issues")
+    parser.add_argument(
+        "--fail-on-unknown", action="store_true",
+        help=f"Exit with code {EXIT_FAILED_TESTS} when a failure (FAIL or ERROR) of the last "
+             "run matches no known issue")
     parser.add_argument(
         "-q", "--quiet", action="store_true", help="Print errors only")
     return parser
@@ -255,9 +268,6 @@ def collect_inputs(args: argparse.Namespace, input_fmt: InputFormat | None) -> l
         raise CLIError(f"Supplied path/file not exists, '{source}'")
     if os.path.isfile(source):
         return [(source, input_fmt, None)]
-    if args.html_errors_filename:
-        raise CLIError(
-            f"Errors report require single file, folder given: '{source}'")
     if args.run_name or args.run_date:
         raise CLIError(
             f"--run-name and --run-date need a single file, folder given: '{source}'")
@@ -278,8 +288,24 @@ def collect_inputs(args: argparse.Namespace, input_fmt: InputFormat | None) -> l
     return inputs
 
 
+def read_known_issues(option: str | None, config: Config) -> tuple[KnownIssue, ...] | None:
+    """The issues of --known-issues, else of the config's known_issues; None without either."""
+    path = option or config.known_issues
+    if path is None:
+        return None
+    try:
+        issues = load_known_issues(path)
+    except FileNotFoundError:
+        raise CLIError(f"Known issues file not found: '{path}'") from None
+    except KnownIssuesError as e:
+        raise CLIError(str(e)) from None
+    log.info("Loaded %d known issue(s) from '%s'", len(issues), path)
+    return issues
+
+
 def write_reports(args: argparse.Namespace, tests_manager: TestsManager,
-                  detailed: bool, layout: str) -> None:
+                  detailed: bool, layout: str,
+                  known_issues: tuple[KnownIssue, ...] | None = None) -> None:
     if args.html_trending_filename:
         log.info("Generating HTML Trending report...")
         trending = HTML_LAYOUTS[layout][0]()
@@ -287,7 +313,7 @@ def write_reports(args: argparse.Namespace, tests_manager: TestsManager,
             tests_manager, detailed=detailed)
     if args.html_errors_filename:
         log.info("Generating HTML Errors report...")
-        errors = HTML_LAYOUTS[layout][1]()
+        errors = HTML_LAYOUTS[layout][1](known_issues)
         reporter.ReportToFile(errors, args.html_errors_filename)(tests_manager)
     if args.csv_file is not None:
         log.info("Generating CSV report...")
@@ -308,10 +334,30 @@ def check_fail_on(statuses: Iterable[str], tests_manager: TestsManager) -> int:
     return EXIT_FAILED_TESTS
 
 
+def check_unknown(tests_manager: TestsManager, issues: tuple[KnownIssue, ...] | None) -> int:
+    """Exit code for --fail-on-unknown: EXIT_FAILED_TESTS when a FAIL or ERROR group of the last
+    run matches no known issue."""
+    runs = [run.name for run in tests_manager.get_sorted_executions() if run.name != REQUIRED_RUN]
+    if not runs:
+        return 0
+    groups = group_by_message(tests_manager, runs[-1:])
+    mark_known(groups, issues or ())
+    unknown = [group for group in [*groups.fails.values(), *groups.errors.values()]
+               if group.known is None]
+    if not unknown:
+        return 0
+    for group in unknown:
+        log.warning("Unknown: %s (%d test(s))", group.example, len(group.tests))
+    log.error("%d failure group(s) of %s match no known issue", len(unknown),
+              os.path.basename(runs[-1]))
+    return EXIT_FAILED_TESTS
+
+
 def run(args: argparse.Namespace) -> int:
     config = read_config(args.config_file)
     detailed = args.detailed or config.detailed
     layout = html_layout(args.html_layout, config)
+    known_issues = read_known_issues(args.known_issues, config)
     input_fmt = InputFormat(args.input_format) if args.input_format else None
 
     inputs = collect_inputs(args, input_fmt)
@@ -328,8 +374,10 @@ def run(args: argparse.Namespace) -> int:
     for source, fmt, force_single in inputs:
         do_parse_file(source, tests_manager, fmt, replace(options, force_single=force_single))
 
-    write_reports(args, tests_manager, detailed, layout)
-    return check_fail_on(args.fail_on, tests_manager) if args.fail_on else 0
+    write_reports(args, tests_manager, detailed, layout, known_issues)
+    codes = [check_fail_on(args.fail_on, tests_manager) if args.fail_on else 0,
+             check_unknown(tests_manager, known_issues) if args.fail_on_unknown else 0]
+    return max(codes)
 
 
 def tempest_cli_parser_main(argv: Sequence[str] | None = None) -> int:

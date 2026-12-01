@@ -8,7 +8,8 @@ from markupsafe import Markup, escape
 from tempest_parser.const import REQUIRED_RUN, Column, Status
 from tempest_parser.manager.models import Case, Result, format_seconds
 from tempest_parser.manager.test_manager import TestsManager
-from tempest_parser.reports.errors import group_by_message
+from tempest_parser.reports.errors import group_by_message, mark_known
+from tempest_parser.reports.known_issues import KnownIssue
 from tempest_parser.resources import PACKAGE
 
 # a template's variables
@@ -183,13 +184,27 @@ class HTMLTrendingGridReport(HTMLTrendingReport):
 
 
 class HTMLErrorsReport(_HTMLReport):
+    """Failures, errors and skips grouped by message (reports/errors.py). With several runs, the
+    last run's failures are marked new or recurring and a section lists the fixed ones; with
+    known issues, fail and error groups are marked known (with the issue's link) or unknown."""
     tmpl = "tempest_errors_report.html"
 
+    def __init__(self, known_issues: tuple[KnownIssue, ...] | None = None) -> None:
+        super().__init__()
+        # None: no known issues file, so no known / unknown marks
+        self.known_issues = known_issues
+
     def _extend_data(self, data: Data, tests_manager: TestsManager) -> None:
-        groups = group_by_message(tests_manager, [run.name for run in data["executions"]])
+        runs = [run.name for run in data["executions"] if run.name != REQUIRED_RUN]
+        groups = group_by_message(tests_manager, runs)
+        if self.known_issues is not None:
+            mark_known(groups, self.known_issues)
+        data["several_runs"] = len(runs) > 1
+        data["known_issues"] = self.known_issues is not None
         data["fails"] = groups.fails
         data["errors"] = groups.errors
         data["skips"] = groups.skips
+        data["fixed"] = groups.fixed
 
 
 class HTMLErrorsGridReport(HTMLErrorsReport):

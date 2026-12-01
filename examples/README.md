@@ -23,12 +23,19 @@ tparser -e examples/errors_report_run_4.html --html-layout table tests/data/tren
 tparser -e examples/errors_report_run_4_grid.html tests/data/trending/run_4.log
 ```
 
+```bash
+tparser -e examples/errors_report_trending_grid.html --known-issues examples/known_issues.txt tests/data/trending
+```
+
 - `trending_report_grid.html`: all 4 runs side by side, with messages and traces (`-d`), in the CSS grid
   layout (the default).
 - `trending_report.html`: the same in the table layout (`--html-layout table`).
 - `trending_report_brief.html`: the table layout without messages and traces.
 - `errors_report_run_4_grid.html`: unique errors and skips of run 4 (grid layout).
 - `errors_report_run_4.html`: the same in the table layout.
+- `errors_report_trending_grid.html`: unique errors of all 4 runs: run 4's failures marked new or
+  recurring, the failure fixed in run 4, and the groups marked known or unknown by
+  `known_issues.txt`.
 
 `screenshots/`: PNG pictures of the trending reports and the grid errors report for the project README,
 taken with headless Chrome at 1280 px wide (the errors one with its groups open, in light colours).

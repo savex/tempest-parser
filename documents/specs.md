@@ -10,7 +10,8 @@ subunit), matches the tests by class, name and options across runs, and writes r
 time:
 
 - **Trending report** (HTML): every test against every run.
-- **Errors report** (HTML): unique failure and skip messages from a single run.
+- **Errors report** (HTML): unique failure, error and skip messages of one run, or of several runs with
+  the last run's failures marked new or recurring and the fixed ones listed.
 - **CSV**: the same matrix as the trending report.
 
 ## 2. Command line
@@ -27,7 +28,9 @@ tparser [options] [inputfile]
 | `-r, --html-trending-filename F` | Write the trending report to `F`. |
 | `--xml-time-unit U` | Unit of XML `time` attributes, `s` or `ms`, instead of the guess (section 3). |
 | `--html-layout L` | Layout of the HTML reports (trending and errors): `grid` or `table` (section 6). Without it: the environment variable `TPARSER_HTML_LAYOUT`, else the config key `default_html_layout`, else `grid`. An unknown value in the variable or the config is an error (exit code 1) naming where it came from. |
-| `-e, --html-errors-filename F` | Write the errors report to `F`. Needs a single file as input, not a folder. |
+| `-e, --html-errors-filename F` | Write the errors report to `F`, of a single file or of a folder of runs (section 6). |
+| `--known-issues FILE` | Known issues for the errors report and `--fail-on-unknown` (section 6). Without it: the config key `known_issues`, else none. A missing file or a bad line is an error (exit code 1); the message names the file and the line. |
+| `--fail-on-unknown` | Exit with code `3` when a `FAIL` or `ERROR` group of the last run (by date) matches no known issue (all of them without a known issues file). Each such group is logged as a warning. Works without `-e`; with `--fail-on` the exit code is `3` when either finds something. |
 | `-c, --csv-file F` | Write the CSV report to `F`. |
 | `-j, --json-file F` | Write the JSON summary (section 6) to `F`. |
 | `--fail-on S` | Exit with code `3` when a result in any run (not the `required` list) has status `S` (upper-cased). Can be repeated. Results left out with `--omit-status` don't count. The reports are written first; each matching result is logged as a warning. |
@@ -43,10 +46,11 @@ tparser [options] [inputfile]
 
 Progress goes to stdout through `logging`; errors start with `Error:`.
 
-Exit codes: `0` on success; `1` for a missing path, an unsupported extension, a folder given with `-e`,
-`--run-name` or `--run-date`, or an unexpected pipe; `2` for invalid arguments, including an unknown `-f`
-value or a `--run-date` that is not ISO 8601 (usage is printed); `3` when `--fail-on` finds a result with
-one of its statuses.
+Exit codes: `0` on success; `1` for a missing path, an unsupported extension, a folder given with
+`--run-name` or `--run-date`, a bad config, a missing or bad known issues file, or an unexpected pipe; `2`
+for invalid arguments, including an unknown `-f` value or a `--run-date` that is not ISO 8601 (usage is
+printed); `3` when `--fail-on` finds a result with one of its statuses or `--fail-on-unknown` finds a
+failure that matches no known issue.
 
 ## 3. Input formats
 
@@ -176,7 +180,7 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   CSS nesting (browsers from 2024 on). Printing drops the scrolling, the sticky parts and the switch, in
   light colours.
 - **Errors, table layout** (`--html-layout table`, `templates/tempest_errors_report.html`): `FAIL`, `ERROR`
-  and `SKIP` results from one run, in three sections (fails, errors, skips), grouped by the key of their
+  and `SKIP` results of the runs, in three sections (fails, errors, skips), grouped by the key of their
   main message (`reports/errors.py`, `group_by_message`); the groups with the most tests come first,
   then by key. The trace is read from after its `failure:` text, if any. Its lines are those that aren't
   blank and don't start with whitespace or `Trace`; a `Details:` line gives the details. The main
@@ -195,6 +199,18 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   for the run's slowest tests), its `Details:` text and the other such lines, one per line, and its
   whole trace folded in a `<details>` element. Each message is a `<details>` group (closed at first)
   that opens to a table of its tests.
+- **Errors, several runs** (both layouts; `-e` with a folder): the groups take the results of every run
+  in date order, each group lists the file names of its runs and each test shows its run's file name.
+  Each `FAIL` or `ERROR` of the last run is marked **new** when the test had neither in the run before,
+  else **recurring**. A **Fixed** section (anchors `fixed-...`) groups the tests that had `FAIL` or
+  `ERROR` in the run before and `OK` in the last run, by their message in the run before. With one run
+  there are no marks, run names or Fixed section.
+- **Known issues** (`--known-issues`, `reports/known_issues.py`): one issue per line, a regular
+  expression, optionally a tab and a link; blank lines and lines starting with `#` are skipped. A fail
+  or error group is **known** when an issue's pattern is found (`re.search`) in its key or its example
+  (the first such issue wins) and shows the issue's link, as a link only for `http://` and `https://`;
+  else it is marked **unknown**. Skips and fixed groups aren't matched. Without a known issues file
+  there are no such marks.
 - **Errors, grid layout** (the default, `templates/tempest_errors_grid.html`): the same groups.
   Under the run's file name and date, links jump to the fails, errors and skips sections, whose titles stick
   to the top. Each message is a `<details>` group (closed at first) whose summary row shows the
@@ -227,6 +243,7 @@ INI file, section `[ParserConfig]`, packaged as `tempest_parser/etc/tempest-pars
 | `default_test_list` | `res/all_tests_tag_18.list` | Baseline test list for `-i`; relative paths are resolved against the package folder. |
 | `default_detailed` | `false` | Default for `-d`. |
 | `default_html_layout` | `grid` | Layout of the HTML reports without `--html-layout` or `TPARSER_HTML_LAYOUT`: `grid` or `table`. |
+| `known_issues` | (empty: none) | Known issues file without `--known-issues`; a relative path is under the config file's folder. |
 
 Read by `tempest_parser.config.load_config` into a `Config`. A key the file doesn't set keeps its default;
 a missing `--config-file` is an error (exit code 1). Booleans are read as `configparser` reads them

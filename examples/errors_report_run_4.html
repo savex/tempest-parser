@@ -94,6 +94,22 @@
         details.fail > summary > .message { background: var(--fail); color: #fff; }
         details.error > summary > .message { background: var(--error); color: #000; }
         details.skip > summary > .message { background: var(--skip); color: #000; font-size: small; }
+        details.fixed > summary > .message { background: var(--pass); color: #000; }
+        .mark {
+            display: inline-block;
+            padding: 0 4px;
+            border: 1px solid var(--line);
+            background: var(--bg);
+            color: var(--fg);
+            font-weight: bold;
+            font-size: xx-small;
+        }
+        .marks { display: block; margin-top: 3px; font-weight: normal; }
+        .message .mark, .message .runs { margin: 2px 6px 0 0; }
+        .message .runs { display: inline-block; font-size: xx-small; opacity: 0.85; }
+        .mark.new, .mark.unknown { background: var(--fail); color: #fff; }
+        .mark.fixed { background: var(--pass); color: #000; }
+        .run { color: var(--muted); font-size: xx-small; }
 
         table.report {
             border-collapse: collapse;
@@ -139,6 +155,7 @@
     </style>
 </head>
 <body>
+
 
 
 <h1>Errors report</h1>
