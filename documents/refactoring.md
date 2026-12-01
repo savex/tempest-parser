@@ -3,7 +3,7 @@
 Make the package easier to change: shorter functions, one place for each rule (statuses, test ids,
 counts, package files), and one HTML layout as the default.
 
-Status: **steps 1 and 2 done** (items 26–29); next: step 3 (items 30 and 31). Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–3 done** (items 26–31); next: step 4 (items 33, 34 and 35), then release 3.1.0. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -80,7 +80,7 @@ and the lookup are repeated in `add_fail_data_for_test`.
 
 ## K. Reports
 
-### 30. Errors grouping out of the reporter
+### 30. Errors grouping out of the reporter — done
 
 `HTMLErrorsReport._extend_data` (66 lines) picks each failure's main message, `Details:` line and
 extra lines while building template data.
@@ -90,7 +90,7 @@ extra lines while building template data.
 - Both errors templates read `fails` and `skips`; the misspelled `uniqie_fails` goes.
 - Done when: the grouping has functional tests without HTML; the example errors reports are the same.
 
-### 31. One counting pass
+### 31. One counting pass — done
 
 `_HTMLReport._count_totals` and `TestsManager.summarize` both count statuses per run.
 

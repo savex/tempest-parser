@@ -169,8 +169,10 @@ The baseline run is the execution named `required` (`const.REQUIRED_RUN`). Repor
   CSS nesting (browsers from 2024 on). Printing drops the scrolling, the sticky parts and the switch, in
   light colours.
 - **Errors** (`templates/tempest_errors_report.html`): `FAIL` and `SKIP` results from one run, grouped by main
-  message. The main message is the result message; if there is none, it is the `Details:` line of the
-  trace; failing that, the trace lines that don't start with whitespace or `Trace`.
+  message (`reports/errors.py`, `group_by_message`). The main message is the result message (a message
+  starting with `Trace` is read as the trace); if there is none, it is the first trace line that doesn't
+  start with whitespace or `Trace`, up to its `:`; with neither such lines nor a `Details:` line it is
+  `Fail message can't be extracted`. Each test shows its `Details:` text and the other such lines.
 - **Errors, grid layout** (`--html-layout grid`, `templates/tempest_errors_grid.html`): the same groups.
   Under the run's file name and date, links jump to the fails and skips sections, whose titles stick
   to the top. Each message is a `<details>` group (closed at first) whose summary row shows the
@@ -186,8 +188,10 @@ The baseline run is the execution named `required` (`const.REQUIRED_RUN`). Repor
   `Class,<name>` row, followed by one row per test: number, name with options, `R`/`A` (or the required
   result), then per run its result (plus, with `-d`, the message, and the trace for `FAIL`).
 - **JSON summary** (`reports/json_reporter.py`): `{"runs": [...]}`, runs ordered by date, each with `name`,
-  `file`, `date` (ISO 8601, UTC), `total`, `ok`, `fail`, `error`, `skip`, `time` (seconds) and `statuses`
-  (count of every status found). The `required` list is left out.
+  `file`, `date` (ISO 8601, UTC), `total`, `ok`, `fail`, `error`, `skip`, `na` (tests of other runs or the
+  baseline list that this run doesn't have), `added` (tests of this run that aren't in the baseline list;
+  all of them without `-i`), `time` (seconds) and `statuses` (count of every status found). The
+  `required` list is left out. The HTML trending reports show the same counts (`TestsManager.summarize`).
 - HTML reports are rendered with Jinja2 autoescaping; every field from the results is escaped, and line
   breaks in messages become `<br />`. Reports never change the results they are given.
 

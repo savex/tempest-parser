@@ -7,9 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tempest_parser.const import Column
 from tempest_parser.manager.importers import JSONImporter, XMLImporter
-from tempest_parser.manager.models import Case, Execution, Result
+from tempest_parser.manager.models import Result
 from tempest_parser.manager.names import TestId
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.reports import reporter
@@ -85,16 +84,13 @@ def test_errors_grid_report_without_errors():
 
 
 def test_errors_report_details_line():
-    report = reporter.HTMLErrorsReport()
-    data = {
-        "executions": [Execution("run1", DATE)],
-        "tests": {SERVERS: [Case("test_a", results={"run1": Result(
-            "FAIL", trace="Traceback:\n  File x\nDetails: <boom>\nValueError: bad")})]},
-    }
-    report._extend_data(data)
-    (message, tests), = data["uniqie_fails"].items()
-    assert message == "ValueError"
-    assert tests[0]["trace_details"] == "<boom>"
+    tm = TestsManager()
+    tm.add_execution("run1", DATE)
+    tm.add_result("run1", TestId(SERVERS, "test_a"), Result(
+        "FAIL", 1.0, trace="Traceback:\n  File x\nDetails: <boom>\nValueError: bad"))
+    html = reporter.HTMLErrorsReport()(tm)
+    assert "Unique fails: 1" in html and "Unique skips: 0" in html
+    assert "&lt;boom&gt;" in html and "ValueError" in html
 
 
 def test_report_to_file(data_file, tmp_path):
@@ -229,12 +225,14 @@ def test_trending_report_totals():
     for test, result in (("test_a", "OK"), ("test_b", "FAIL"), ("test_c", "SKIP")):
         tm.add_result("run1", TestId(SERVERS, test), Result(result, 1.0))
     tm.add_result("run2", TestId(SERVERS, "test_a"), Result("ERROR", 1.0))
-    data = {"executions": tm.get_sorted_executions(), "tests": tm.tests}
-    reporter.HTMLTrendingReport._count_totals(data)
-    run1, run2 = data["totals"]["run1"], data["totals"]["run2"]
-    assert run1["total"] == 3 and run1[Column.PASS] == 1 and run1[Column.FAIL] == 1
-    assert run1[Column.SKIP] == 1 and run1[Column.NA] == 0 and run1[Column.ADDED] == 3
-    assert run2["total"] == 1 and run2[Column.ERROR] == 1 and run2[Column.NA] == 2
+    summaries = tm.summarize()
+    run1, run2 = summaries["run1"], summaries["run2"]
+    assert (run1.total, run1.ok, run1.fail, run1.skip, run1.na, run1.added) == (3, 1, 1, 1, 0, 3)
+    assert (run2.total, run2.error, run2.na, run2.added) == (1, 1, 2, 1)
+    html = reporter.HTMLTrendingReport()(tm)
+    totals = re.findall(r'<div class="label (\w+)">(\d+)</div>', html)
+    assert totals[:7] == [("total", "3"), ("pass", "1"), ("fail", "1"), ("error", "0"),
+                          ("skip", "1"), ("na", "0"), ("added", "3")]
 
 
 def test_trending_report_folds_traces():
@@ -328,6 +326,8 @@ def test_json_summary(data_file, data_dir, tmp_path):
     assert run["name"] == path and run["file"] == "tempest.xml"
     assert (run["total"], run["ok"], run["fail"], run["error"], run["skip"]) == (4, 2, 1, 0, 1)
     assert run["time"] == 3.5
+    # baseline tests the run doesn't have; run tests not in the baseline
+    assert (run["na"], run["added"]) == (1, 1)
     assert run["statuses"] == {"FAIL": 1, "OK": 2, "SKIP": 1}
     assert datetime.fromisoformat(run["date"]).tzinfo is not None
 

@@ -175,7 +175,7 @@ def test_summary_for_execution():
     _add(tm, "run1", "test_c", "SKIP", time=None)
     _add(tm, "run1", "test_d", "ERROR", time=0.0)
     assert tm.get_summary_for_execution("run1") == Summary(
-        total=4, ok=1, fail=1, error=1, skip=1, time=2.0)
+        total=4, ok=1, fail=1, error=1, skip=1, added=4, time=2.0)
 
 
 def test_summarize_all_runs_in_one_pass():

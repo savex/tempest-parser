@@ -19,6 +19,11 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 - `TestsManager.add_result(run, test_id, result, short=False, bare=False)` and
   `add_fail_data(run, test_id, message, trace, short=False)`: take a `TestId` and a `Result`; a
   `TestId` with `setup` set is a class fixture failure (plan item 29).
+- JSON summary: `na` (tests of other runs or the baseline list missing from the run) and `added` (tests
+  of the run not in the baseline list) for each run, the counts the HTML trending reports show
+  (plan item 31).
+- `tempest_parser.reports.errors`: `group_by_message(tm, runs)` groups the failures and skips of the
+  errors reports by main message into `ErrorEntry` items (plan item 30).
 - `documents/refactoring.md`: the refactoring plan (items 26–35), including making the grid layout the
   default in 4.0.0 with `--html-layout table` and a config key as the fallback.
 
@@ -31,6 +36,9 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
   Results are the same as before.
 - Log import: the failure details of a test without a uuid now find the test whatever its uuid, as
   its result already did.
+- HTML reports: the run totals come from `TestsManager.summarize`, which now counts `na` and `added`
+  and matches statuses without regard to case; `_HTMLReport._count_totals` is gone. The errors
+  templates read `fails` and `skips` (was `uniqie_fails` and `unique_skips`). Reports are the same.
 - Status words are read without regard to case in every format (`SUCCESS` in Rally JSON is `OK`).
 - Release: uploads go through two GitHub environments with trusted publishing, `stage` (TestPyPI) and
   then `prod` (PyPI, the publisher PyPI now has); each upload runs only when its environment's

@@ -183,15 +183,15 @@
       <div class="{{ Column.ADDED.css }}">added</div>
     </div>
   {% for run in runs %}
-    {% set counts = totals[run.name] %}
+    {% set counts = summaries[run.name] %}
     <div class="totals" role="cell">
       <div class="total">{{ counts.total }}</div>
-      <div class="{{ Column.PASS.css }}">{{ counts[Column.PASS] }}</div>
-      <div class="{{ Column.FAIL.css }}">{{ counts[Column.FAIL] }}</div>
-      <div class="{{ Column.ERROR.css }}">{{ counts[Column.ERROR] }}</div>
-      <div class="{{ Column.SKIP.css }}">{{ counts[Column.SKIP] }}</div>
-      <div class="{{ Column.NA.css }}">{{ counts[Column.NA] }}</div>
-      <div class="{{ Column.ADDED.css }}">{{ counts[Column.ADDED] }}</div>
+      <div class="{{ Column.PASS.css }}">{{ counts.ok }}</div>
+      <div class="{{ Column.FAIL.css }}">{{ counts.fail }}</div>
+      <div class="{{ Column.ERROR.css }}">{{ counts.error }}</div>
+      <div class="{{ Column.SKIP.css }}">{{ counts.skip }}</div>
+      <div class="{{ Column.NA.css }}">{{ counts.na }}</div>
+      <div class="{{ Column.ADDED.css }}">{{ counts.added }}</div>
     </div>
     {% if detailed %}<div class="title" role="cell">Notes</div>{% endif %}
   {% endfor %}

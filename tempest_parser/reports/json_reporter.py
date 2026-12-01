@@ -38,7 +38,8 @@ class JSONReporter:
     statuses, total time in seconds and the count of every status found.
 
         {"runs": [{"name": "run_1.log", "file": "run_1.log", "date": "2026-11-23T22:08:00+00:00",
-                   "total": 26, "ok": 22, "fail": 2, "error": 0, "skip": 2, "time": 41.5,
+                   "total": 26, "ok": 22, "fail": 2, "error": 0, "skip": 2, "na": 1,
+                   "added": 26, "time": 41.5,
                    "statuses": {"OK": 22, "FAIL": 2, "SKIP": 2}}]}
     """
 
@@ -63,6 +64,8 @@ class JSONReporter:
                 "fail": summary.fail,
                 "error": summary.error,
                 "skip": summary.skip,
+                "na": summary.na,
+                "added": summary.added,
                 "time": round(summary.time, 3),
                 "statuses": dict(sorted(counts[execution.name].items())),
             })

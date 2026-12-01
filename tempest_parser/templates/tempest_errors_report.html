@@ -212,7 +212,7 @@
     <tbody>
     <tr>
         <td colspan="3" class="header_text">
-            Unique fails: {{ uniqie_fails | length }}
+            Unique fails: {{ fails | length }}
         </td>
     </tr>
 
@@ -223,7 +223,7 @@
             Tests count
         </td>
     </tr>
-    {% for failed_message in uniqie_fails %}
+    {% for failed_message in fails %}
         {% set test_group_counter = 1 + loop.index0 %}
     <tr class="group">
         <td colspan="2">
@@ -231,14 +231,14 @@
         </td>
         <td align="center">
             <div class="container">
-                <div class="counter">{{ uniqie_fails[failed_message] | length }}</div>
+                <div class="counter">{{ fails[failed_message] | length }}</div>
                 <div class="button">
                     <a href="#" onclick="toggleClassByID('fail', '{{ test_group_counter }}')" id="fail_group_button{{ test_group_counter }}">&uarr;</a>
                 </div>
             </div>
         </td>
     </tr>
-        {% for test in uniqie_fails[failed_message] %}
+        {% for test in fails[failed_message] %}
     <tr class="collapsable" id="fail_group_{{ test_group_counter }}">
         <td>{{ 1 + loop.index0 }}</td>
         <td colspan="2">
@@ -246,10 +246,10 @@
                 {{ test.test_class }}.{{ test.test_name }}
             </div>
             <div class="parameters">
-                {{ test['trace_details'] }}
+                {{ test.trace_details }}
             </div>
             <div class="parameters">
-                {{ test['trace_additional'] }}
+                {{ test.trace_additional }}
             </div>
         </td>
     </tr>
@@ -262,7 +262,7 @@
     <tbody>
     <tr>
         <td colspan="3" class="header_text">
-            Unique skips: {{ unique_skips | length }}
+            Unique skips: {{ skips | length }}
         </td>
     </tr>
 
@@ -273,7 +273,7 @@
             Tests count
         </td>
     </tr>
-    {% for skip_message in unique_skips %}
+    {% for skip_message in skips %}
         {% set test_group_counter = 1 + loop.index0 %}
     <tr class="group">
         <td colspan="2">
@@ -281,7 +281,7 @@
         </td>
         <td align="center">
             <div class="container">
-                <div class="counter">{{ unique_skips[skip_message] | length }}</div>
+                <div class="counter">{{ skips[skip_message] | length }}</div>
                 <div class="button">
                     <a href="#skip_group_button{{ test_group_counter }}" onclick="toggleClassByID('skip', '{{ test_group_counter }}')" id="skip_group_button{{ test_group_counter }}">&uarr;</a>
                 </div>
@@ -290,7 +290,7 @@
     </tr>
 
         {% set test_group_counter = 1 + loop.index0 %}
-        {% for test in unique_skips[skip_message] %}
+        {% for test in skips[skip_message] %}
     <tr class="collapsable" id="skip_group_{{ test_group_counter }}">
         <td>{{ 1 + loop.index0 }}</td>
         <td colspan="2">
@@ -298,10 +298,10 @@
                 {{ test.test_class }}.{{ test.test_name }}
             </div>
             <div class="parameters">
-                {{ test['trace_details'] }}
+                {{ test.trace_details }}
             </div>
             <div class="parameters">
-                {{ test['trace_additional'] }}
+                {{ test.trace_additional }}
             </div>
         </td>
     </tr>

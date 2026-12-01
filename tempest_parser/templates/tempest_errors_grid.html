@@ -147,8 +147,8 @@
 {% for run in executions %}{{ run.filename }} &middot; {{ run.date_label }}{% if not loop.last %}; {% endif %}{% endfor %}
 </p>
 <nav class="kinds" aria-label="Sections">
-  <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: {{ uniqie_fails | length }}</a>
-  <a class="kind-link" href="#skips" style="--kind: var(--skip)">Unique skips: {{ unique_skips | length }}</a>
+  <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: {{ fails | length }}</a>
+  <a class="kind-link" href="#skips" style="--kind: var(--skip)">Unique skips: {{ skips | length }}</a>
 </nav>
 
 <!-- shown by the script at the end; without scripts the groups open and close on click -->
@@ -159,8 +159,8 @@
   <span id="filter-count" class="count" aria-live="polite"></span>
 </form>
 
-{{ kind("fail", "Unique fails", uniqie_fails) }}
-{{ kind("skip", "Unique skips", unique_skips) }}
+{{ kind("fail", "Unique fails", fails) }}
+{{ kind("skip", "Unique skips", skips) }}
 
 <script>
 // Rows hide when they don't match every word (message or test name); groups with no

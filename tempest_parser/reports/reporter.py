@@ -1,6 +1,5 @@
 import dataclasses
 import os
-import re
 from collections.abc import Iterable, Iterator
 from typing import IO, Any
 
@@ -10,6 +9,7 @@ from markupsafe import Markup, escape
 from tempest_parser.const import REQUIRED_RUN, Column, Status
 from tempest_parser.manager.models import Case, Result, format_seconds
 from tempest_parser.manager.test_manager import TestsManager
+from tempest_parser.reports.errors import group_by_message
 
 # a template's variables
 Data = dict[str, Any]
@@ -91,31 +91,6 @@ class _HTMLReport:
             lstrip_blocks=True)
         self.jinja2_env.filters['linebreaks'] = line_breaks
 
-    @staticmethod
-    def _count_totals(data: Data) -> None:
-        """{run name: {"total": n, Column: n}} in one pass over the tests."""
-        names = [execution.name for execution in data['executions']]
-        totals: dict[str, dict[str | Column, int]] = {
-            name: {'total': 0, **{column: 0 for column in Column}} for name in names}
-        by_status = {Status.OK: Column.PASS, Status.FAIL: Column.FAIL,
-                     Status.ERROR: Column.ERROR, Status.SKIP: Column.SKIP}
-        for tests in data['tests'].values():
-            for test in tests:
-                added = REQUIRED_RUN not in test.results
-                for name in names:
-                    result = test.results.get(name)
-                    counts = totals[name]
-                    if result is None:
-                        counts[Column.NA] += 1
-                        continue
-                    counts['total'] += 1
-                    column = by_status.get(result.result.upper())
-                    if column is not None:
-                        counts[column] += 1
-                    if added:
-                        counts[Column.ADDED] += 1
-        data['totals'] = totals
-
     def __call__(self, tests_manager: TestsManager, detailed: bool = False) -> str:
         """The report for a TestsManager's results as a string; the results are only read."""
         return "".join(self.generate(tests_manager, detailed))
@@ -128,8 +103,9 @@ class _HTMLReport:
             "detailed": detailed,
             "tests": tests_manager.tests,
         })
-        self._extend_data(data)
-        self._count_totals(data)
+        data["summaries"] = tests_manager.summarize(
+            [execution.name for execution in data["executions"]])
+        self._extend_data(data, tests_manager)
 
         tmpl = self.jinja2_env.get_template(self.tmpl)
         return tmpl.generate(data)
@@ -142,7 +118,7 @@ class _HTMLReport:
             'format_seconds': format_seconds,
         }
 
-    def _extend_data(self, data: Data) -> None:
+    def _extend_data(self, data: Data, tests_manager: TestsManager) -> None:
         # extra data for a report's template
         pass
 
@@ -157,7 +133,7 @@ class HTMLTrendingReport(_HTMLReport):
     tmpl = "tempest_trending_report.html"
     cells = TABLE_CELLS
 
-    def _extend_data(self, data: Data) -> None:
+    def _extend_data(self, data: Data, tests_manager: TestsManager) -> None:
         data['runs'] = [e for e in data['executions'] if e.name != REQUIRED_RUN]
         data['classes'] = self._classes(data['tests'], [e.name for e in data['runs']],
                                         data['detailed'], self.cells)
@@ -212,72 +188,10 @@ class HTMLTrendingGridReport(HTMLTrendingReport):
 class HTMLErrorsReport(_HTMLReport):
     tmpl = "tempest_errors_report.html"
 
-    def _extend_data(self, data: Data) -> None:
-        # list with unique messages
-        skipped_messages: dict[str, list[Data]] = {}
-        failed_messages: dict[str, list[Data]] = {}
-
-        # Reverse source list and get unique errors
-        for item in data['executions']:
-            ex_name = item.name
-            for test_class in data['tests']:
-                for test in data['tests'][test_class]:
-                    if ex_name not in test.results:
-                        continue
-                    result = test.results[ex_name]
-
-                    _message = result.message
-                    main_message = "" if _message is None else _message
-
-                    if main_message.startswith("Trace"):
-                        _trace = main_message
-                        main_message = ""
-                    else:
-                        _trace = result.trace.rstrip()
-                    # cut out unneeded text if present
-                    _tindex = _trace.find("failure:")
-                    _trace = _trace[_tindex+9:] if _tindex > 0 else _trace
-
-                    _trace_details = ""
-                    _trace_additional = []
-                    for line in _trace.split('\n'):
-                        if line.startswith("Details:"):
-                            _trace_details = line[9:]
-                        elif not line.startswith("Trace") \
-                                and not re.match(r'\s', line):
-                            _trace_additional.append(line)
-                    _trace_messages = ", ".join(_trace_additional)
-
-                    if not _trace_details and not main_message:
-                        if _trace_messages:
-                            main_message = _trace_messages.split(':')[0]
-                        else:
-                            main_message = "Fail message can't be extracted"
-                    elif not main_message:
-                        main_message = _trace_messages.split(':')[0]
-
-                    _dict = {
-                        'test_class': test_class,
-                        'test_name': test.test_name,
-                        'uuid': test.uuid,
-                        'test_options': test.test_options,
-                        'trace_details': _trace_details,
-                        'trace_additional': _trace_messages,
-                        **dataclasses.asdict(result),
-                    }
-
-                    if _dict['result'].upper() == Status.SKIP:
-                        if main_message not in skipped_messages:
-                            skipped_messages[main_message] = []
-                        skipped_messages[main_message].append(_dict)
-
-                    if _dict['result'].upper() == Status.FAIL:
-                        if main_message not in failed_messages:
-                            failed_messages[main_message] = []
-                        failed_messages[main_message].append(_dict)
-
-        data['unique_skips'] = skipped_messages
-        data['uniqie_fails'] = failed_messages
+    def _extend_data(self, data: Data, tests_manager: TestsManager) -> None:
+        groups = group_by_message(tests_manager, [run.name for run in data["executions"]])
+        data["fails"] = groups.fails
+        data["skips"] = groups.skips
 
 
 class HTMLErrorsGridReport(HTMLErrorsReport):

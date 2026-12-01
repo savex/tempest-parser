@@ -57,6 +57,10 @@ class Summary:
     fail: int = 0
     error: int = 0
     skip: int = 0
+    # tests of other runs that this run doesn't have
+    na: int = 0
+    # tests of this run that aren't in the baseline list (all of them when there is none)
+    added: int = 0
     time: float = 0.0
 
 

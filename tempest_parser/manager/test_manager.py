@@ -291,25 +291,32 @@ class TestsManager:
                    for result in test.results.values())
 
     def summarize(self, executions: Iterable[str] | None = None) -> dict[str, Summary]:
-        """{run name: Summary} for the given runs (all by default), in one pass over the tests."""
+        """{run name: Summary} for the given runs (all by default), in one pass over the tests.
+
+        Statuses are matched without regard to case. `na` counts the tests that have no result
+        in the run, `added` the run's tests that have none in the baseline list."""
         names = list(self.executions) if executions is None else list(executions)
         summaries = {name: Summary() for name in names}
         for tests in self.tests.values():
             for test in tests:
-                for name, result in test.results.items():
-                    summary = summaries.get(name)
-                    if summary is None:
+                added = REQUIRED_RUN not in test.results
+                for name, summary in summaries.items():
+                    result = test.results.get(name)
+                    if result is None:
+                        summary.na += 1
                         continue
                     summary.total += 1
+                    summary.added += added
                     if result.time:
                         summary.time += result.time
-                    if result.result == Status.OK:
+                    status = result.result.upper()
+                    if status == Status.OK:
                         summary.ok += 1
-                    elif result.result == Status.FAIL:
+                    elif status == Status.FAIL:
                         summary.fail += 1
-                    elif result.result == Status.ERROR:
+                    elif status == Status.ERROR:
                         summary.error += 1
-                    elif result.result == Status.SKIP:
+                    elif status == Status.SKIP:
                         summary.skip += 1
         return summaries
 

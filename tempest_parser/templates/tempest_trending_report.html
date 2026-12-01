@@ -217,16 +217,16 @@
         </td>
         <!-- Repeatable -->
     {% for run in runs %}
-        {% set counts = totals[run.name] %}
+        {% set counts = summaries[run.name] %}
         <td class="resultcolumn">
             <!-- SUM -->
             <div class="label total">{{ counts.total }}</div>
-            <div class="label {{ Column.PASS.css }}">{{ counts[Column.PASS] }}</div>
-            <div class="label {{ Column.FAIL.css }}">{{ counts[Column.FAIL] }}</div>
-            <div class="label {{ Column.ERROR.css }}">{{ counts[Column.ERROR] }}</div>
-            <div class="label {{ Column.SKIP.css }}">{{ counts[Column.SKIP] }}</div>
-            <div class="label {{ Column.NA.css }}">{{ counts[Column.NA] }}</div>
-            <div class="label {{ Column.ADDED.css }}">{{ counts[Column.ADDED] }}</div>
+            <div class="label {{ Column.PASS.css }}">{{ counts.ok }}</div>
+            <div class="label {{ Column.FAIL.css }}">{{ counts.fail }}</div>
+            <div class="label {{ Column.ERROR.css }}">{{ counts.error }}</div>
+            <div class="label {{ Column.SKIP.css }}">{{ counts.skip }}</div>
+            <div class="label {{ Column.NA.css }}">{{ counts.na }}</div>
+            <div class="label {{ Column.ADDED.css }}">{{ counts.added }}</div>
         </td>
         {% if detailed %}
         <td class="textlabel">

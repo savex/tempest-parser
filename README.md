@@ -176,7 +176,7 @@ stestr last --subunit | tparser -r trending.html -j summary.json --fail-on FAIL 
 | `--html-layout` | HTML report layout (`-r` and `-e`): `table` (default) or `grid` (CSS grid, sticky headers, light / dark switch). |
 | `-e, --html-errors-filename` | Write the HTML unique errors report (single file input only). |
 | `-c, --csv-file` | Write the CSV report. |
-| `-j, --json-file` | Write a JSON summary: per run its name, file, date, counts per status and total time. |
+| `-j, --json-file` | Write a JSON summary: per run its name, file, date, counts per status, tests missing from the run (`na`) and not in the baseline (`added`), and total time. |
 | `--fail-on` | Exit with code 3 when any run has a test with this status (`FAIL`, `ERROR`, ...). Repeatable. |
 | `-d, --detailed` | Include messages and tracebacks. |
 | `-i, --include-required` | Add the baseline test list from the config as the first column. |
