@@ -1,6 +1,5 @@
 import logging
 import os
-import warnings
 from collections.abc import Iterable, KeysView
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -23,19 +22,6 @@ class _ClassIndex:
     by_key: dict[tuple[str, str], list[int]] = field(default_factory=dict)
     # test name -> first position
     by_name: dict[str, int] = field(default_factory=dict)
-
-
-# (class, test name, uuid, options, tags)
-SplitName = tuple[str, str, str, str, list[str]]
-
-
-def _legacy_id(class_name: str, test_name: str, uuid: str, options: str,
-               tags: Iterable[str] | None = None) -> TestId:
-    """The TestId of the old add_*_for_test arguments: a class fixture was passed as
-    class "setUpClass" or "tearDownClass" and the class as the test name."""
-    if class_name in ("setUpClass", "tearDownClass"):
-        return TestId(test_name, setup=class_name)
-    return TestId(class_name, test_name, uuid, options, tuple(tags or ()))
 
 
 class TestsManager:
@@ -81,23 +67,6 @@ class TestsManager:
                 case.results[REQUIRED_RUN] = Result(Status.REQUIRED, 0.0)
                 _tests.setdefault(class_name, []).append(case)
         return _tests
-
-    @staticmethod
-    def split_test_name(full_test_name: str, raw_names: bool = False) -> SplitName:
-        """(class, test name, uuid, options, tags) of a test id; empty parts when it isn't one.
-
-        Deprecated since 3.1.0, removed in 4.0.0: use
-        `tempest_parser.manager.names.parse_test_id`, which returns a `TestId`.
-        """
-        warnings.warn("TestsManager.split_test_name is deprecated and goes in 4.0.0; use "
-                      "tempest_parser.manager.names.parse_test_id", DeprecationWarning,
-                      stacklevel=2)
-        test_id = parse_test_id(full_test_name, raw=raw_names)
-        if test_id is None:
-            return "", "", "", "", []
-        if test_id.setup:
-            return test_id.cls, "", "", "", []
-        return test_id.cls, test_id.name, test_id.uuid, test_id.options, list(test_id.tags)
 
     def _class_index(self, class_name: str) -> _ClassIndex | None:
         """Lookup indexes for one class's tests, or None if the class is unknown.
@@ -249,30 +218,6 @@ class TestsManager:
             result = self.tests[class_name][position].results[run]
         result.trace = trace
         result.message = message
-
-    def add_fail_data_for_test(self, execution_name: str, class_name: str, test_name: str,
-                               test_options: str, trace: str, message: str,
-                               class_name_short: bool = False,
-                               uuid: str | None = None) -> None:
-        """Deprecated since 3.1.0, removed in 4.0.0: use `add_fail_data`."""
-        warnings.warn("TestsManager.add_fail_data_for_test is deprecated and goes in 4.0.0; "
-                      "use add_fail_data", DeprecationWarning, stacklevel=2)
-        self.add_fail_data(execution_name,
-                           _legacy_id(class_name, test_name, uuid or "", test_options),
-                           message, trace, short=class_name_short)
-
-    def add_result_for_test(self, execution_name: str, class_name: str, test_name: str,
-                            uuid: str, test_options: str, result: str,
-                            running_time: float | None, message: str = '', trace: str = '',
-                            tags: Iterable[str] | None = None, class_name_short: bool = False,
-                            test_name_bare: bool = False) -> None:
-        """Deprecated since 3.1.0, removed in 4.0.0: use `add_result`."""
-        warnings.warn("TestsManager.add_result_for_test is deprecated and goes in 4.0.0; "
-                      "use add_result", DeprecationWarning, stacklevel=2)
-        self.add_result(execution_name,
-                        _legacy_id(class_name, test_name, uuid, test_options, tags),
-                        Result(result, running_time, message, trace),
-                        short=class_name_short, bare=test_name_bare)
 
     def get_tests_for_class(self, class_name: str) -> list[Case]:
         return self.tests.get(class_name, [])

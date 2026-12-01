@@ -36,40 +36,14 @@ def test_make_importer_passes_options():
     assert importer.options is options
 
 
-@pytest.mark.parametrize("make", [
-    lambda kw: XMLImporter(TestsManager(), io.StringIO(), **kw),
-    lambda kw: TempestLogParser(TestsManager(), io.StringIO(), **kw),
-    lambda kw: tparser.make_importer(InputFormat.XML_TEMPEST, TestsManager(), io.StringIO(),
-                                     **kw),
-])
-def test_legacy_keywords_deprecated(make):
-    with pytest.deprecated_call(match="ImportOptions"):
-        importer = make({"status_filters": ["OK"], "run_name": "nightly", "run_date": DATE})
-    assert importer.options == ImportOptions(("OK",), "nightly", DATE)
 
 
-def test_legacy_importer_keywords_deprecated():
-    with pytest.deprecated_call(match="XMLImporter: keyword arguments"):
-        importer = XMLImporter(TestsManager(), io.StringIO(), use_raw_names=True,
-                               force_single_execution="folder", time_unit="ms")
-    assert importer.options == ImportOptions(force_single="folder", raw_names=True,
-                                             xml_time_unit="ms")
 
-
-def test_legacy_do_parse_file_keywords_deprecated(tmp_path):
-    path = tmp_path / "run.xml"
-    path.write_text('<testsuite><testcase classname="tempest.a.B" name="test_c" time="1.5"/>'
-                    '</testsuite>', encoding="utf-8")
-    tm = TestsManager()
-    with pytest.deprecated_call(match="do_parse_file"):
-        tparser.do_parse_file(str(path), tm, force_single="folder", filters=["FAIL"],
-                              run_date=DATE, xml_time_unit="s")
-    assert list(tm.executions) == ["folder"]
-    assert tm.executions["folder"].date == DATE
-
-
-def test_options_and_legacy_keywords_rejected():
-    with pytest.raises(TypeError, match="not both"):
-        XMLImporter(TestsManager(), io.StringIO(), ImportOptions(), run_name="x")
-    with pytest.raises(TypeError, match="unexpected keyword arguments: colour"):
-        XMLImporter(TestsManager(), io.StringIO(), colour="red")
+def test_old_keyword_arguments_gone():
+    # removed in 4.0.0: importers take ImportOptions only
+    with pytest.raises(TypeError):
+        XMLImporter(TestsManager(), io.StringIO(), run_name="x")
+    with pytest.raises(TypeError):
+        TempestLogParser(TestsManager(), io.StringIO(), status_filters=["OK"])
+    with pytest.raises(TypeError):
+        tparser.make_importer(InputFormat.LOG, TestsManager(), io.StringIO(), filters=["OK"])

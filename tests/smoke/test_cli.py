@@ -16,9 +16,12 @@ CLI = [sys.executable, "-c",
        "sys.exit(m())"]
 
 
-def tparser(*args, stdin=None):
+def tparser(*args, stdin=None, env=None):
+    """Run tparser; TPARSER_HTML_LAYOUT is left out of the environment unless `env` sets it."""
+    environ = {k: v for k, v in os.environ.items() if k != "TPARSER_HTML_LAYOUT"}
+    environ.update(env or {})
     return subprocess.run(CLI + [str(a) for a in args], input=stdin,
-                          capture_output=True, timeout=60)
+                          capture_output=True, timeout=60, env=environ)
 
 
 def _rows(path):
@@ -56,10 +59,63 @@ def test_formats_to_reports(tmp_path, args, name, tests):
     assert name in html.read_text()
 
 
+GRID, TABLE = 'role="table"', '<table class="report">'
+
+
+def test_default_command_makes_grid_report(tmp_path):
+    html = tmp_path / "report.html"
+    result = tparser("-r", html, os.path.join(DATA_DIR, "trending"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = html.read_text(encoding="utf-8")
+    assert GRID in text and TABLE not in text
+    assert "Old browser? Use <code>--html-layout table</code>" in text
+    assert "test_create_server_with_admin_password" in text
+
+
+def _layout_conf(tmp_path, layout):
+    conf = tmp_path / "c.conf"
+    conf.write_text(f"[ParserConfig]\ndefault_html_layout={layout}\n", encoding="utf-8")
+    return conf
+
+
+@pytest.mark.parametrize("option, variable, config, marker", [
+    # --html-layout, then TPARSER_HTML_LAYOUT, then the config key, then grid
+    ("grid", "table", "table", GRID),
+    ("table", "grid", "grid", TABLE),
+    (None, "table", "grid", TABLE),
+    (None, "Grid", "table", GRID),
+    (None, None, "table", TABLE),
+    (None, None, None, GRID),
+    (None, "", "table", TABLE),
+])
+def test_html_layout_precedence(tmp_path, option, variable, config, marker):
+    html = tmp_path / "report.html"
+    args = ["--html-layout", option] if option else []
+    if config:
+        args += ["--config-file", _layout_conf(tmp_path, config)]
+    env = {"TPARSER_HTML_LAYOUT": variable} if variable is not None else None
+    result = tparser(*args, "-r", html, os.path.join(DATA_DIR, "tempest.xml"), env=env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert marker in html.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("env, config, message", [
+    ({"TPARSER_HTML_LAYOUT": "cards"}, None,
+     b"TPARSER_HTML_LAYOUT=cards is not one of: grid, table"),
+    (None, "cards", b"default_html_layout=cards is not one of: grid, table"),
+])
+def test_html_layout_bad_values(tmp_path, env, config, message):
+    html = tmp_path / "report.html"
+    args = ["--config-file", _layout_conf(tmp_path, config)] if config else []
+    result = tparser(*args, "-r", html, os.path.join(DATA_DIR, "tempest.xml"), env=env)
+    assert result.returncode == 1
+    assert message in result.stdout
+    assert not html.exists()
+
+
 @pytest.mark.parametrize("layout, marker", [
-    (None, '<table class="report">'),
-    ("table", '<table class="report">'),
-    ("grid", 'role="table"'),
+    ("table", TABLE),
+    ("grid", GRID),
 ])
 def test_html_layout(tmp_path, layout, marker):
     html = tmp_path / "report.html"
@@ -72,8 +128,8 @@ def test_html_layout(tmp_path, layout, marker):
 
 
 @pytest.mark.parametrize("layout, marker", [
-    (None, '<table class="report">'),
-    ("grid", '<details class="group">'),
+    ("table", '<details class="group fail">'),
+    (None, '<details class="group">'),
 ])
 def test_errors_report_layout(tmp_path, layout, marker):
     out = tmp_path / "errors.html"

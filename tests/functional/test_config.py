@@ -1,11 +1,9 @@
-import logging
 import os
 
 import pytest
 
-from tempest_parser.config import Config, load_config
+from tempest_parser.config import Config, ConfigError, load_config
 from tempest_parser.resources import DEFAULT_CONFIG, resource_path
-from tempest_parser.utils.config import ParserConfigFile
 
 
 def _conf(tmp_path, text):
@@ -48,27 +46,29 @@ def test_booleans(tmp_path, value, expected, caplog):
     assert not caplog.records
 
 
-@pytest.mark.parametrize("value, expected", [
-    # true words accepted before 3.1.0: still true, with a warning
-    ("yeah", True), ("Y", True), ("t", True), ("uh-huh", True),
-    # anything else: false, as before, with a warning
-    ("maybe", False), ("nope", False),
-])
-def test_bad_booleans_warn(tmp_path, value, expected, caplog):
-    path = _conf(tmp_path, f"[ParserConfig]\ndefault_detailed={value}\n")
-    with caplog.at_level(logging.WARNING):
-        assert load_config(path).detailed is expected
-    assert "is not a boolean" in caplog.text and "4.0.0" in caplog.text
-
-
 def test_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError, match="Config file not found"):
         load_config(str(tmp_path / "none.conf"))
 
 
-def test_parser_config_file_deprecated(tmp_path):
-    path = _conf(tmp_path, "[ParserConfig]\ndefault_detailed=yes\n")
-    with pytest.deprecated_call(match="load_config"):
-        config = ParserConfigFile(path)
-    assert config.get_detailed_column_default_value() is True
-    assert config.get_all_tests_list_filepath() == Config().test_list
+
+@pytest.mark.parametrize("value", ["yeah", "t", "y", "uh-huh", "maybe", ""])
+def test_bad_boolean_is_an_error(tmp_path, value):
+    # removed in 4.0.0: the true words configparser doesn't know (yeah, t, y, ...)
+    path = _conf(tmp_path, f"[ParserConfig]\ndefault_detailed={value}\n")
+    with pytest.raises(ConfigError, match=f"default_detailed={value} is not a boolean"):
+        load_config(path)
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("grid", "grid"), ("TABLE", "table"), (" table ", "table"),
+])
+def test_html_layout(tmp_path, value, expected):
+    path = _conf(tmp_path, f"[ParserConfig]\ndefault_html_layout={value}\n")
+    assert load_config(path).html_layout == expected
+
+
+def test_bad_html_layout_is_an_error(tmp_path):
+    path = _conf(tmp_path, "[ParserConfig]\ndefault_html_layout=cards\n")
+    with pytest.raises(ConfigError, match="default_html_layout=cards is not one of: grid, table"):
+        load_config(path)

@@ -4,14 +4,81 @@
     <meta charset="UTF-8">
     <title>Trending Report</title>
     <style>
+        /* table layout, for browsers without CSS grid features: the grid reports' colours
+           (light, or dark when the system asks for it) without the theme switch */
+        :root {
+    --bg: #fff;
+    --fg: #111;
+    --muted: #666;
+    --line: #bbb;
+    --head: #105a10;
+    --pass: #6c6;
+    --fail: #a50000;
+    --skip: #ccb226;
+    --error: #e585a2;
+    --na: #777;
+    --required: #aaa;
+    --added: #fcc;
+
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+    --bg: #16181a;
+    --fg: #e6e6e6;
+    --muted: #9a9a9a;
+    --line: #3a3d40;
+    --head: #0d3f0d;
+    --pass: #2f7d2f;
+    --fail: #c83a3a;
+    --skip: #8f7b12;
+    --error: #a54563;
+    --na: #777;
+    --required: #555;
+    --added: #5b4660;
+
+            }
+        }
+        @media print {
+            :root {
+    --bg: #fff;
+    --fg: #111;
+    --muted: #666;
+    --line: #bbb;
+    --head: #105a10;
+    --pass: #6c6;
+    --fail: #a50000;
+    --skip: #ccb226;
+    --error: #e585a2;
+    --na: #777;
+    --required: #aaa;
+    --added: #fcc;
+
+            }
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--fg);
+            font-family: Verdana, "Helvetica Neue", Arial, Helvetica, Geneva, sans-serif;
+            font-size: small;
+        }
+
         table {
             font-family: Verdana, "Helvetica Neue", Arial, Helvetica, Geneva, sans-serif;
             font-size: x-small;
+            color: var(--fg);
         }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; padding: 0; list-style: none; }
+  .legend li { display: inline-flex; align-items: center; gap: 4px; }
+  .legend li::before {
+    content: ""; width: 1.4em; height: 1em; background: var(--swatch);
+    border: 1px solid var(--line);
+  }
 
         .tracemessage {
             font-size: xx-small;
-            color: #550000;
+            color: var(--fail);
             max-width: 500px;
             overflow: auto;
         }
@@ -29,51 +96,27 @@
 
         .parameters {
             font-size: xx-small;
-            color: #777777;
+            color: var(--muted);
         }
         .test_name {
             font-weight: normal;
             min-width: 600px;
             text-align: left;
-            color: black;
-        }
-
-        table.labels {
-            border: 0 hidden;
-            margin: 0;
-            width: 100%;
-        }
-
-        table.labels td {
-            border: 0 hidden;
-        }
-
-        table.report table.labels {
-            border: 0 hidden;
         }
 
         table.report {
             border-collapse: collapse;
-            border: 1px solid #777;
+            border: 1px solid var(--line);
             margin: 10px 0;
         }
         table.report th,
         table.report td {
-            border: 1px solid #777;
+            border: 1px solid var(--line);
         }
-        table.report th.date {
-            vertical-align: top;
-            padding: 5px 0;
-            height: 145px;
-            font-weight: normal;
-        }
-
-        table > caption { text-align: left; }
-        table.report tr.legend > td { height: 1ex; }
 
         tr.headers {
-            background: #105a10;
-            color: white;
+            background: var(--head);
+            color: #fff;
             font-size: smaller;
             text-align: center;
         }
@@ -96,7 +139,6 @@
             font-size: xx-small;
             text-align: center;
             vertical-align: middle;
-            color: black;
             width: auto;
             min-height: 20px;
         }
@@ -112,36 +154,23 @@
             width: 45px;
         }
 
-        td.status.pass { background: #6c6; }
-        td.status.ok { background: #6c6; }
-        td.status.fail { background: #a50000; color: white; }
-        td.status.skip { background: #ccb226; }
-        td.status.na { background: #777777; }
-        td.status.error { background: #e585a2; }
-        td.status.total { background: white; }
-        td.status.required { background: #aaa; }
-        td.status.added { background: #fcc; }
+        .status.pass, .status.ok, .label.pass { background: var(--pass); }
+        .status.fail, .label.fail { background: var(--fail); color: #fff; }
+        .status.skip, .label.skip { background: var(--skip); }
+        .status.na, .label.na { background: var(--na); }
+        .status.error, .label.error { background: var(--error); }
+        .status.required { background: var(--required); }
+        .status.added, .label.added { background: var(--added); }
+        .status.total, .label.total { background: var(--bg); }
 
         td > div.label {
             font-size: xx-small;
             text-align: center;
             vertical-align: middle;
-            color: black;
             width: auto;
             min-height: 20px;
             line-height: 20px;
         }
-
-        td > div.label.pass { background: #6c6; }
-        td > div.label.fail { background: #a50000; color: white; }
-        td > div.label.skip { background: #ccb226; }
-        td > div.label.na { background: #777777; }
-        td > div.label.added { background: #fcc; }
-        td > div.label.error { background: #e585a2; }
-        td > div.label.total { background: white; }
-
-        th.separator,
-        td.separator { background: #777; }
 
         form.filters {
             font-family: Verdana, "Helvetica Neue", Arial, Helvetica, Geneva, sans-serif;
@@ -150,41 +179,26 @@
         }
         form.filters input[type="search"] { width: 320px; margin-right: 10px; }
         form.filters label { margin-right: 10px; white-space: nowrap; }
-        form.filters .count { color: #555; }
+        form.filters .count { color: var(--muted); }
         tr[hidden] { display: none; }
 
         /* test times under the status, class totals in the class rows */
         span.time { display: block; font-size: xx-small; opacity: 0.8; }
         span.time.slowest { font-weight: bold; }
-        td.classtime { font-size: xx-small; text-align: center; color: #555; }
+        td.classtime { font-size: xx-small; text-align: center; color: var(--muted); }
         body.no-times span.time { display: none; }
     </style>
 </head>
 <body>
 
-
-
-<table class="report">
-    <caption>Legend</caption>
-    <tbody>
-    <tr>
-        <td>Passed</td>
-        <td>Skipped</td>
-        <td>Setup Errors</td>
-        <td>Failed</td>
-        <td>NA</td>
-        <td>Added</td>
-    </tr>
-    <tr class="legend">
-        <td class="status pass"></td>
-        <td class="status skip"></td>
-        <td class="status error"></td>
-        <td class="status fail"></td>
-        <td class="status na"></td>
-        <td class="status added"></td>
-    </tr>
-    </tbody>
-</table>
+<ul class="legend" aria-label="Legend">
+  <li style="--swatch: var(--pass)">Passed</li>
+  <li style="--swatch: var(--skip)">Skipped</li>
+  <li style="--swatch: var(--error)">Setup errors</li>
+  <li style="--swatch: var(--fail)">Failed</li>
+  <li style="--swatch: var(--na)">NA</li>
+  <li style="--swatch: var(--added)">Added</li>
+</ul>
 <!-- shown by the script at the end; without scripts every test is listed -->
 <form id="filters" class="filters" hidden onsubmit="return false">
     <input type="search" id="filter-text" placeholder="Filter by class or test name" aria-label="Filter by class or test name">
@@ -553,27 +567,14 @@
     </tr>
     </tbody>
 </table>
-<table class="report">
-    <caption>Legend</caption>
-    <tbody>
-    <tr>
-        <td>Passed</td>
-        <td>Skipped</td>
-        <td>Setup Errors</td>
-        <td>Failed</td>
-        <td>NA</td>
-        <td>Added</td>
-    </tr>
-    <tr class="legend">
-        <td class="status pass"></td>
-        <td class="status skip"></td>
-        <td class="status error"></td>
-        <td class="status fail"></td>
-        <td class="status na"></td>
-        <td class="status added"></td>
-    </tr>
-    </tbody>
-</table>
+<ul class="legend" aria-label="Legend">
+  <li style="--swatch: var(--pass)">Passed</li>
+  <li style="--swatch: var(--skip)">Skipped</li>
+  <li style="--swatch: var(--error)">Setup errors</li>
+  <li style="--swatch: var(--fail)">Failed</li>
+  <li style="--swatch: var(--na)">NA</li>
+  <li style="--swatch: var(--added)">Added</li>
+</ul>
 
 <script>
 // Filters: rows carry data-flags ("f" failed in a run, "l" failed in the last run,

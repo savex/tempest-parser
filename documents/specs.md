@@ -26,7 +26,7 @@ tparser [options] [inputfile]
 | `-f, --input-format FMT` | Input format (section 3). Detected from the file extension when not set; stdin defaults to `subunit`. |
 | `-r, --html-trending-filename F` | Write the trending report to `F`. |
 | `--xml-time-unit U` | Unit of XML `time` attributes, `s` or `ms`, instead of the guess (section 3). |
-| `--html-layout L` | Layout of the HTML reports (trending and errors): `table` (default) or `grid` (section 6). |
+| `--html-layout L` | Layout of the HTML reports (trending and errors): `grid` or `table` (section 6). Without it: the environment variable `TPARSER_HTML_LAYOUT`, else the config key `default_html_layout`, else `grid`. An unknown value in the variable or the config is an error (exit code 1) naming where it came from. |
 | `-e, --html-errors-filename F` | Write the errors report to `F`. Needs a single file as input, not a folder. |
 | `-c, --csv-file F` | Write the CSV report to `F`. |
 | `-j, --json-file F` | Write the JSON summary (section 6) to `F`. |
@@ -141,7 +141,14 @@ The baseline run is the execution named `required` (`const.REQUIRED_RUN`). Repor
 
 ## 6. Reports
 
-- **Trending** (`templates/tempest_trending_report.html`): classes and tests as rows, runs as columns ordered
+HTML reports come in two layouts: `grid` (the default since 4.0.0) and `table`, for browsers without the
+CSS the grid layout needs or for people who prefer tables. Both take their colours from
+`templates/_colors.html`, one table of light and dark values, and show the same legend. The grid layout
+uses `light-dark()` and a theme switch; the table layout uses the light values with a
+`prefers-color-scheme: dark` override and no `:has()`, layers or nesting. Grid reports end with the line
+"Old browser? Use `--html-layout table`".
+
+- **Trending, table layout** (`--html-layout table`, `templates/tempest_trending_report.html`): classes and tests as rows, runs as columns ordered
   by date, with per-run totals. `-d` adds a notes column per run: the message, then the trace folded in a
   `<details>` element (`<pre>`, line breaks kept). The result cells of each row are built and escaped in
   the reporter (`markupsafe.escape`) and the page is written as it is rendered (`generate()`), so the
@@ -153,7 +160,7 @@ The baseline run is the execution named `required` (`const.REQUIRED_RUN`). Repor
 - Each result cell shows the test's time under its status (`1.50s`, `2m 05s`, `1h 02m`; nothing when the
   input has no time), in bold for the run's slowest tests. Class rows show each run's total time of the
   class's tests. The filter bar's **Times** box hides and shows the times.
-- **Trending, grid layout** (`--html-layout grid`, `templates/tempest_trending_grid.html`): the same
+- **Trending, grid layout** (the default, `templates/tempest_trending_grid.html`): the same
   rows, cells, filters and times as the table, built from `<div>` elements with ARIA roles (`table`,
   `rowgroup`, `row`, `columnheader`, `cell`). One column template (`--cols`, from the number of runs
   `--runs`, fixed track sizes) is shared by every row, and each row is a grid of it; each class is a
@@ -168,12 +175,13 @@ The baseline run is the execution named `required` (`const.REQUIRED_RUN`). Repor
   restores it before the report is drawn. Needs a browser with `subgrid`, `:has()`, `light-dark()` and
   CSS nesting (browsers from 2024 on). Printing drops the scrolling, the sticky parts and the switch, in
   light colours.
-- **Errors** (`templates/tempest_errors_report.html`): `FAIL` and `SKIP` results from one run, grouped by main
+- **Errors, table layout** (`--html-layout table`, `templates/tempest_errors_report.html`): `FAIL` and `SKIP` results from one run, grouped by main
   message (`reports/errors.py`, `group_by_message`). The main message is the result message (a message
   starting with `Trace` is read as the trace); if there is none, it is the first trace line that doesn't
   start with whitespace or `Trace`, up to its `:`; with neither such lines nor a `Details:` line it is
   `Fail message can't be extracted`. Each test shows its `Details:` text and the other such lines.
-- **Errors, grid layout** (`--html-layout grid`, `templates/tempest_errors_grid.html`): the same groups.
+  Each message is a `<details>` group (closed at first) that opens to a table of its tests; no script.
+- **Errors, grid layout** (the default, `templates/tempest_errors_grid.html`): the same groups.
   Under the run's file name and date, links jump to the fails and skips sections, whose titles stick
   to the top. Each message is a `<details>` group (closed at first) whose summary row shows the
   message and its number of tests; open, it lists each test (class, name and options, the `Details:`
@@ -203,11 +211,12 @@ INI file, section `[ParserConfig]`, packaged as `tempest_parser/etc/tempest-pars
 |---|---|---|
 | `default_test_list` | `res/all_tests_tag_18.list` | Baseline test list for `-i`; relative paths are resolved against the package folder. |
 | `default_detailed` | `false` | Default for `-d`. |
+| `default_html_layout` | `grid` | Layout of the HTML reports without `--html-layout` or `TPARSER_HTML_LAYOUT`: `grid` or `table`. |
 
 Read by `tempest_parser.config.load_config` into a `Config`. A key the file doesn't set keeps its default;
 a missing `--config-file` is an error (exit code 1). Booleans are read as `configparser` reads them
-(`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0`, any case). Other values log a warning: `t`, `y`, `yeah`,
-`yup`, `certainly` and `uh-huh` (accepted before 3.1.0) are true, anything else false; 4.0.0 rejects them.
+(`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0`, any case); any other value, or an unknown layout, is an
+error (exit code 1) naming the key and the value.
 
 The packaged resources are `etc/tempest-parser.conf`, `res/*.list` (baseline lists) and `templates/*.html`
 (Jinja2 templates, loaded with `PackageLoader`); `tempest_parser.resources` finds them through

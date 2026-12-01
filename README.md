@@ -40,24 +40,25 @@ with **source**.
 
 | Report | Command | Files |
 |---|---|---|
-| Trending, table | `tparser -d -r trending.html runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report.html) |
-| Trending, table, without messages | `tparser -r trending.html runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) |
-| Trending, grid | `tparser -d -r trending.html --html-layout grid runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report_grid.html) |
-| Unique errors, table | `tparser -e errors.html run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) |
-| Unique errors, grid | `tparser -e errors.html --html-layout grid run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) |
+| Trending (grid, the default) | `tparser -d -r trending.html runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report_grid.html) |
+| Trending, table | `tparser -d -r trending.html --html-layout table runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report.html) |
+| Trending, table, without messages | `tparser -r trending.html --html-layout table runs/` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/trending_report_brief.html) |
+| Unique errors (grid) | `tparser -e errors.html run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4_grid.html) |
+| Unique errors, table | `tparser -e errors.html --html-layout table run_4.log` | [view](https://htmlpreview.github.io/?https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) · [source](https://github.com/savex/tempest-parser/blob/master/examples/errors_report_run_4.html) |
 
-**Trending report** (`-r`, table layout): one row per test, one column per run, with each run's totals,
-times under the statuses (the slowest in bold) and a filter bar.
-
-![Trending report, table layout](https://raw.githubusercontent.com/savex/tempest-parser/master/examples/screenshots/trending_table.png)
-
-**Trending report, grid layout** (`--html-layout grid`) in dark mode: the header and test names stay in
-view while scrolling; the icons at the top right switch between system, light and dark colours.
+**Trending report** (`-r`), here in dark mode: one row per test, one column per run, with each run's
+totals, times under the statuses (the slowest in bold) and a filter bar. The header and test names stay
+in view while scrolling; the icons at the top right switch between system, light and dark colours.
 
 ![Trending report, grid layout, dark](https://raw.githubusercontent.com/savex/tempest-parser/master/examples/screenshots/trending_grid_dark.png)
 
-**Unique errors report, grid layout** (`-e --html-layout grid`): failures and skips grouped by message,
-each group opening to its tests and times.
+**Trending report, table layout** (`--html-layout table`), for browsers older than 2024: the same
+report as an HTML table, in the same colours (dark when the system is).
+
+![Trending report, table layout](https://raw.githubusercontent.com/savex/tempest-parser/master/examples/screenshots/trending_table.png)
+
+**Unique errors report** (`-e`): failures and skips grouped by message, each group opening to its tests
+and times.
 
 ![Unique errors report, grid layout](https://raw.githubusercontent.com/savex/tempest-parser/master/examples/screenshots/errors_grid.png)
 
@@ -111,13 +112,17 @@ and each class row the class's total time per run. Add messages and tracebacks t
 tparser -f t_xml -r trending.html -d folder1
 ```
 
-`--html-layout grid` lays the same report out with CSS grid instead of a table: the header and the test
-names stay in view while scrolling, and it follows the system's dark mode or a light / dark switch
-next to the title. It needs a browser from 2024 or later:
+The report is laid out with CSS grid: the header and the test names stay in view while scrolling, and
+it follows the system's dark mode or a light / dark switch next to the title. It needs a browser from
+2024 or later; for older browsers, or if you prefer tables, use the table layout:
 
 ```bash
-tparser -r trending.html --html-layout grid folder1
+tparser -r trending.html --html-layout table folder1
 ```
+
+To keep tables without changing every command, set `TPARSER_HTML_LAYOUT=table` (for a CI job, say) or
+`default_html_layout=table` in the config file. The option wins over the variable, and the variable over
+the config.
 
 To avoid scrolling the report back and forth, you can produce a unique errors report (see below).
 Note that it needs a single test run file:
@@ -127,8 +132,8 @@ tparser -e errors.html single_run.json
 ```
 
 This report groups FAILs and SKIPs by their main message to produce lists of unique errors and skips.
-With `--html-layout grid`, each message is a collapsible group with a filter, **Expand all** /
-**Collapse all** buttons and the same light / dark switch as the grid trending report.
+Each message is a collapsible group; the grid layout adds a filter, **Expand all** / **Collapse all**
+buttons and the same light / dark switch as the trending report.
 If there is no main message, it is taken from the trace: the line starting with `Details: ` becomes the main
 message, and additional lines are those that:
 - don't start with whitespace (regular expression `\s`)
@@ -173,7 +178,7 @@ stestr last --subunit | tparser -r trending.html -j summary.json --fail-on FAIL 
 | `-f, --input-format` | `log`, `t_xml`, `r_xml`, `json`, `csv` or `subunit`. Detected from the extension when omitted; stdin defaults to `subunit`. |
 | `-r, --html-trending-filename` | Write the HTML trending report. |
 | `--xml-time-unit` | Unit of XML test times, `s` or `ms`. Without it, a file with whole numbers only is read as milliseconds. |
-| `--html-layout` | HTML report layout (`-r` and `-e`): `table` (default) or `grid` (CSS grid, sticky headers, light / dark switch). |
+| `--html-layout` | HTML report layout (`-r` and `-e`): `grid` (CSS grid, sticky headers, light / dark switch; the default) or `table` (for old browsers). Default: `TPARSER_HTML_LAYOUT`, else the config's `default_html_layout`, else `grid`. |
 | `-e, --html-errors-filename` | Write the HTML unique errors report (single file input only). |
 | `-c, --csv-file` | Write the CSV report. |
 | `-j, --json-file` | Write a JSON summary: per run its name, file, date, counts per status, tests missing from the run (`na`) and not in the baseline (`added`), and total time. |

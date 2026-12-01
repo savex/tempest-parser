@@ -47,17 +47,13 @@ named after the file. The log has no date, so the run is dated by the file's mod
 """
 import logging
 import re
-import warnings
-from typing import IO, Any
+from typing import IO
 
 from tempest_parser.const import Status
 from tempest_parser.manager.models import Result, file_date, parse_seconds
 from tempest_parser.manager.names import TestId, parse_test_id
-from tempest_parser.manager.options import ImportOptions, legacy_options
+from tempest_parser.manager.options import ImportOptions
 from tempest_parser.manager.test_manager import TestsManager
-
-# (class, test name, uuid, options): the old split_test_id result
-SplitId = tuple[str, str, str, str]
 
 log = logging.getLogger(__name__)
 
@@ -92,31 +88,14 @@ def _is_rule(line: str, char: str, length: int = 20) -> bool:
     return len(line) >= length and line == char * len(line)
 
 
-def split_test_id(test_id: str) -> SplitId | None:
-    """(class, test name, uuid, options) of "class.test_name[id-x,tags](options)", or
-    (fixture, class, "", "") of "setUpClass (class)"; None when it isn't a test id.
-
-    Deprecated since 3.1.0, removed in 4.0.0: use
-    `tempest_parser.manager.names.parse_test_id(text, any_package=True)`.
-    """
-    warnings.warn("split_test_id is deprecated and goes in 4.0.0; use "
-                  "tempest_parser.manager.names.parse_test_id(text, any_package=True)",
-                  DeprecationWarning, stacklevel=2)
-    test = _test_id(test_id)
-    if test is None:
-        return None
-    return (*_target(test), test.uuid, test.options)
-
-
 def _test_id(text: str) -> TestId | None:
     """A test id in a log: any package counts, as the log names its classes itself."""
     return parse_test_id(text, any_package=True)
 
 
 def _target(test: TestId) -> tuple[str, str]:
-    """(class name, test name) of a test as split_test_id returned them and as filtered tests
-    are kept: a class fixture failure is class "setUpClass" (or "tearDownClass") with the
-    class as the test name."""
+    """(class name, test name) of a test as filtered tests are kept: a class fixture failure
+    is class "setUpClass" (or "tearDownClass") with the class as the test name."""
     return (test.setup, test.cls) if test.setup else (test.cls, test.name)
 
 
@@ -145,13 +124,11 @@ def _attachment_trace(lines: list[str]) -> list[str]:
 
 class TempestLogParser:
     def __init__(self, test_manager: TestsManager, source: IO[str],
-                 options: ImportOptions | None = None, **legacy: Any) -> None:
-        """`options`: the status filters, run name and run date are used. The keyword
-        arguments taken before 3.1.0 (`status_filters`, `run_name`, `run_date`) still work
-        with a DeprecationWarning; they go in 4.0.0."""
+                 options: ImportOptions | None = None) -> None:
+        """`options`: the status filters, run name and run date are used."""
         self.test_mgr = test_manager
         self.source = source
-        self.options = legacy_options(type(self).__name__, options, legacy)
+        self.options = options or ImportOptions()
         self.run_name = self.options.run_name or getattr(source, "name", "<stdin>").lower()
         self.run_date = self.options.run_date or file_date(source)
 

@@ -11,6 +11,37 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+**Upgrading to 4.0.0.** HTML reports are now made in the grid layout unless you ask for tables: add
+`--html-layout table`, set `TPARSER_HTML_LAYOUT=table`, or put `default_html_layout=table` in your config
+file to keep the old look. Code that imports tempest-parser must use the interfaces 3.1.0 introduced (run
+it once under 3.1.0 with `-W error::DeprecationWarning` to find the old calls). Config booleans other than
+`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0` are now errors.
+
+### Added
+- `TPARSER_HTML_LAYOUT` environment variable and `default_html_layout` config key (`grid` or `table`):
+  the HTML layout when `--html-layout` isn't given. Precedence: option, variable, config, `grid`; an
+  unknown value is an error naming where it came from (plan item 32).
+- Grid reports end with a line pointing old browsers to `--html-layout table`.
+
+### Changed
+- `--html-layout` defaults to `grid`, the layout with sticky headers, a light / dark switch and
+  collapsible error groups: it handles large runs better and is what new users should see first. `table`
+  stays for browsers older than 2024 (plan item 32). The examples and the README show grid first.
+- The table layout uses the grid layout's colours (one table of light and dark values in
+  `templates/_colors.html`, dark when the system is) and its legend; the table errors report groups
+  messages in `<details>` elements instead of its own toggle script.
+- Config: a boolean outside `configparser`'s words (`yeah`, `yup`, `certainly`, `uh-huh`, `t`, `y`, ...) is
+  an error (exit code 1) instead of a warning.
+
+### Removed
+- `TestsManager.split_test_name` and `tempest_log_parser.split_test_id`: use
+  `tempest_parser.manager.names.parse_test_id`.
+- `TestsManager.add_result_for_test` and `add_fail_data_for_test`: use `add_result` and `add_fail_data`.
+- The keyword arguments of the importers, `make_importer` and `do_parse_file` (`status_filters`,
+  `run_name`, `run_date`, `force_single_execution`, `use_raw_names`, `time_unit`, `force_single`,
+  `filters`, `xml_time_unit`): pass `options=ImportOptions(...)`.
+- `tempest_parser.utils` (`ParserConfigFile`): use `tempest_parser.config.load_config`.
+
 ## [3.1.0] - 2026-12-01
 
 ### Added

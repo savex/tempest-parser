@@ -24,9 +24,10 @@
     --fail: light-dark(#a50000, #c83a3a);
     --skip: light-dark(#ccb226, #8f7b12);
     --error: light-dark(#e585a2, #a54563);
-    --na: #777;
+    --na: light-dark(#777, #777);
     --required: light-dark(#aaa, #555);
     --added: light-dark(#fcc, #5b4660);
+
   }
 }
 
@@ -60,14 +61,13 @@
     & input:focus-visible + label { outline: 2px solid var(--head); outline-offset: 1px; }
     & svg { inline-size: 14px; block-size: 14px; }
   }
-  .legend {
-    display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; padding: 0; list-style: none;
-    & li { display: inline-flex; align-items: center; gap: 4px; }
-    & li::before {
-      content: ""; inline-size: 1.4em; block-size: 1em; background: var(--swatch);
-      border: 1px solid var(--line);
-    }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; padding: 0; list-style: none; }
+  .legend li { display: inline-flex; align-items: center; gap: 4px; }
+  .legend li::before {
+    content: ""; width: 1.4em; height: 1em; background: var(--swatch);
+    border: 1px solid var(--line);
   }
+  .footer { margin: 12px 0 0; color: var(--muted); font-size: 0.9em; }
 }
 
 @layer print {
@@ -329,5 +329,6 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
   apply();
 }());
 </script>
+<p class="footer">Old browser? Use <code>--html-layout table</code></p>
 </body>
 </html>

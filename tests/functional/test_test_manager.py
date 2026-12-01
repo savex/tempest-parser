@@ -1,26 +1,11 @@
 import random
 from datetime import UTC, datetime
 
-import pytest
-
 from tempest_parser.manager.models import Case, Result, Summary
 from tempest_parser.manager.names import TestId
 from tempest_parser.manager.test_manager import TestsManager
 
 from ..conftest import PORTS, SERVERS
-
-
-@pytest.mark.parametrize("name, raw, expected", [
-    (SERVERS + ".test_create_server[id-1111,smoke]", False,
-     (SERVERS, "test_create_server", "id-1111", "", ["smoke"])),
-    (SERVERS + ".test_create_server[id-1111,smoke]", True,
-     (SERVERS, "test_create_server[id-1111,smoke]", "", "", [])),
-    ("setUpClass (" + SERVERS + ")", False, (SERVERS, "", "", "", [])),
-    ("other.module.Class.test_x", False, ("", "", "", "", [])),
-])
-def test_split_test_name_deprecated(name, raw, expected):
-    with pytest.deprecated_call(match="parse_test_id"):
-        assert TestsManager.split_test_name(name, raw_names=raw) == expected
 
 
 def test_baseline_list_skips_blank_lines(tmp_path):
@@ -132,29 +117,6 @@ def test_find_bare_ignores_options_and_uuid():
     assert tm._find(TestId(SERVERS, "test_a"), bare=True) == (SERVERS, 0)
     tm.add_result("run2", TestId(SERVERS, "test_a"), Result("FAIL", 1.0), bare=True)
     assert len(tm.get_tests_for_class(SERVERS)) == 1
-
-
-def test_add_result_for_test_deprecated():
-    tm = TestsManager()
-    with pytest.deprecated_call(match="add_result"):
-        tm.add_result_for_test("run1", SERVERS, "test_a", "id-1", "(x)", "FAIL", 2.0,
-                               message="m", tags=["smoke"])
-    with pytest.deprecated_call(match="add_result"):
-        tm.add_result_for_test("run2", "setUpClass", SERVERS, "", "", "FAIL", 0.0)
-    case = tm.get_tests_for_class(SERVERS)[0]
-    assert (case.test_name, case.uuid, case.test_options, case.tags) == \
-        ("test_a", "id-1", "(x)", ["smoke"])
-    assert case.results["run1"] == Result("FAIL", 2.0, "m")
-    assert case.results["run2"].setup_fail is True
-
-
-def test_add_fail_data_for_test_deprecated():
-    tm = TestsManager()
-    _add(tm, "run1", "test_a", "FAIL")
-    with pytest.deprecated_call(match="add_fail_data"):
-        tm.add_fail_data_for_test("run1", SERVERS, "test_a", "", "trace", "msg")
-    result = tm.get_tests_for_class(SERVERS)[0].results["run1"]
-    assert (result.trace, result.message) == ("trace", "msg")
 
 
 def test_add_required_preloads_baseline(data_dir):

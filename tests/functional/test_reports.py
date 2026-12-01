@@ -356,3 +356,21 @@ def test_trending_report_times():
     # class totals per run
     assert re.findall(r'<td class="classtime"><span class="time">([^<]*)</span>', html) == \
         ["1m 12s", "0.00s"]
+
+
+@pytest.mark.parametrize("report", [reporter.HTMLTrendingReport, reporter.HTMLErrorsReport])
+def test_table_layout_for_old_browsers(report, data_file):
+    html = report()(_manager(data_file("tempest.xml")), detailed=True)
+    # no grid-only CSS or theme switch; the toggle script is gone (groups are <details>)
+    for grid_only in ("light-dark(", ":has(", "theme-", "toggleClassByID", "@layer"):
+        assert grid_only not in html
+    # the grid reports' colours, light and dark
+    assert "--fail: #a50000;" in html and "--fail: #c83a3a;" in html
+    assert "prefers-color-scheme: dark" in html
+
+
+def test_grid_layout_shares_colours(data_file):
+    html = reporter.HTMLTrendingGridReport()(_manager(data_file("tempest.xml")))
+    assert "--fail: light-dark(#a50000, #c83a3a);" in html
+    assert '<ul class="legend"' in html
+    assert "Old browser? Use <code>--html-layout table</code>" in html

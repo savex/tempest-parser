@@ -1,0 +1,50 @@
+{#- Report colours and the status legend, shared by the grid and table layouts.
+    One table of (name, light, dark) values: the grid layout uses light-dark() and its theme
+    switch; the table layout, for old browsers, uses the light values with a
+    prefers-color-scheme: dark override. -#}
+{% set colors = [
+    ("bg", "#fff", "#16181a"),
+    ("fg", "#111", "#e6e6e6"),
+    ("muted", "#666", "#9a9a9a"),
+    ("line", "#bbb", "#3a3d40"),
+    ("head", "#105a10", "#0d3f0d"),
+    ("pass", "#6c6", "#2f7d2f"),
+    ("fail", "#a50000", "#c83a3a"),
+    ("skip", "#ccb226", "#8f7b12"),
+    ("error", "#e585a2", "#a54563"),
+    ("na", "#777", "#777"),
+    ("required", "#aaa", "#555"),
+    ("added", "#fcc", "#5b4660"),
+] %}
+
+{%- macro light_dark() -%}
+{% for name, light, dark in colors %}
+    --{{ name }}: light-dark({{ light }}, {{ dark }});
+{% endfor %}
+{%- endmacro %}
+
+{%- macro plain(dark=false) -%}
+{% for name, light, other in colors %}
+    --{{ name }}: {{ other if dark else light }};
+{% endfor %}
+{%- endmacro %}
+
+{%- macro legend_style() -%}
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; padding: 0; list-style: none; }
+  .legend li { display: inline-flex; align-items: center; gap: 4px; }
+  .legend li::before {
+    content: ""; width: 1.4em; height: 1em; background: var(--swatch);
+    border: 1px solid var(--line);
+  }
+{%- endmacro %}
+
+{%- macro legend() -%}
+<ul class="legend" aria-label="Legend">
+  <li style="--swatch: var(--pass)">Passed</li>
+  <li style="--swatch: var(--skip)">Skipped</li>
+  <li style="--swatch: var(--error)">Setup errors</li>
+  <li style="--swatch: var(--fail)">Failed</li>
+  <li style="--swatch: var(--na)">NA</li>
+  <li style="--swatch: var(--added)">Added</li>
+</ul>
+{%- endmacro %}

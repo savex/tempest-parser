@@ -3,7 +3,7 @@
 Make the package easier to change: shorter functions, one place for each rule (statuses, test ids,
 counts, package files), and one HTML layout as the default.
 
-Status: **steps 1–4 done** (items 26–31, 33–35); next: release 3.1.0, then step 5 (item 32 and the removals, 4.0.0). Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **all steps done** (items 26–35; 3.1.0 released); next: release 4.0.0. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -101,7 +101,7 @@ extra lines while building template data.
   `documents/specs.md` section 6 updated.
 - Done when: the totals in every example report are the same; a JSON test checks the two new counts.
 
-### 32. Grid is the default HTML layout; table is the fallback
+### 32. Grid is the default HTML layout; table is the fallback — done
 
 Decided: `grid` becomes the default in **4.0.0**; `table` stays as a fallback for old browsers and
 for people who prefer it.

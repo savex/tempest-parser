@@ -1,315 +1,115 @@
+{% from "_colors.html" import plain %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <title>Tempest Presorted Errors Report</title>
     <style>
-        table {
+        /* table layout, for browsers without CSS grid features: the grid reports' colours
+           (light, or dark when the system asks for it) without the theme switch */
+        :root {
+{{ plain() }}
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+{{ plain(dark=true) }}
+            }
+        }
+        @media print {
+            :root {
+{{ plain() }}
+            }
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--fg);
             font-family: Verdana, "Helvetica Neue", Arial, Helvetica, Geneva, sans-serif;
             font-size: x-small;
         }
 
-        .tracemessage {
-            font-size: xx-small;
-            color: #550000;
-            max-width: 200px;
-            overflow: scroll;
-        }
-
-        .textlabel {
-            text-align: center;
-        }
-
-        .header_text {
+        h2 {
             font-size: small;
+            margin: 16px 0 6px;
         }
 
-        .parameters {
-            font-size: xx-small;
-            color: #777777;
+        /* one group per message: <details> opens and closes without scripts */
+        details.group {
+            border: 1px solid var(--line);
+            margin: 0 0 4px;
         }
-        .test_name {
-            font-weight: normal;
-            min-width: 600px;
-            text-align: left;
-            color: black;
-        }
-
-        table.labels {
-            border: 0 hidden;
-            margin: 0;
+        details.group > summary {
+            display: table;
             width: 100%;
+            cursor: pointer;
         }
-
-        table.labels td {
-            border: 0 hidden;
+        details.group > summary > span {
+            display: table-cell;
+            padding: 5px;
+            vertical-align: middle;
         }
-
-        table.report table.labels {
-            border: 0 hidden;
+        details.group > summary > .message { white-space: normal; }
+        details.group > summary > .count {
+            width: 12%;
+            text-align: center;
+            font-size: small;
+            background: var(--bg);
+            color: var(--fg);
         }
+        details.fail > summary > .message { background: var(--fail); color: #fff; }
+        details.skip > summary > .message { background: var(--skip); color: #000; font-size: small; }
 
         table.report {
             border-collapse: collapse;
-            border: 1px solid #777;
-            margin: 10px 0;
             width: 100%;
-        }
-        table.report th,
-        table.report td {
-            border: 1px solid #777;
-        }
-        table.report th.date {
-            vertical-align: top;
-            padding: 5px 0;
-            height: 145px;
-            font-weight: normal;
-        }
-
-        table > caption { text-align: left; }
-        table.report tr.legend > td { height: 1ex; }
-
-        tr.headers {
-            background: #105a10;
-            color: white;
-            font-size: smaller;
-            text-align: center;
-        }
-
-        tr.group > td.name {
-            font-weight: bold;
-            white-space: nowrap;
-        }
-
-        .collapsable {
-            visibility: collapse;
-            display: none;
-        }
-
-        .collapsable.in {
-            visibility: visible;
-            display: table-row;
-        }
-
-
-
-        td > div.test_name {
-            padding-left: 5px;
-            white-space: normal;
-        }
-
-        td > div.error_name {
-            padding: 5px;
+            color: var(--fg);
             font-size: x-small;
-            color: white;
-            background-color: #922;
-            white-space: normal;
         }
-
-        td > div.skip_name {
-            padding: 5px;
-            font-size: small;
-            color: black;
-            background-color: #ccb226;
-            white-space: normal;
+        table.report td {
+            border-top: 1px solid var(--line);
+            padding: 2px 5px;
+            vertical-align: top;
         }
+        table.report td.num { width: 3%; }
 
-        td > div.parameters {
+        .test_name { text-align: left; }
+        .parameters {
+            font-size: xx-small;
+            color: var(--muted);
             padding-left: 10px;
-            white-space: normal;
         }
-
-        td > div.container {
-            align-content: center;
-            display: table;
-        }
-        div.container > div.counter {
-            font-size: small;
-            vertical-align: middle;
-            text-align: center;
-            width: 80%;
-            display: table-cell;
-        }
-        div.container > div.button {
-            width: 20%;
-            display: table-cell;
-        }
-
-        td.status {
-            font-size: xx-small;
-            text-align: center;
-            vertical-align: middle;
-            color: black;
-            width: auto;
-            min-height: 20px;
-        }
-
-        td.labels {
-            border: 0 hidden;
-            padding: 0;
-            margin: 0;
-            width: 80px;
-        }
-
-        td.resultcolumn {
-            width: 45px;
-        }
-
-        td.status.pass { background: #6c6; }
-        td.status.ok { background: #6c6; }
-        td.status.fail { background: #a50000; color: white; }
-        td.status.skip { background: #ccb226; }
-        td.status.na { background: #777777; }
-        td.status.error { background: #e585a2; }
-        td.status.total { background: white; }
-        td.status.required { background: #aaa; }
-        td.status.added { background: #faa; }
-
-        td > div.label {
-            font-size: xx-small;
-            text-align: center;
-            vertical-align: middle;
-            color: black;
-            width: auto;
-            min-height: 20px;
-            line-height: 20px;
-        }
-
-        td > div.label.pass { background: #6c6; }
-        td > div.label.fail { background: #a50000; color: white; }
-        td > div.label.skip { background: #ccb226; }
-        td > div.label.na { background: #777777; }
-        td > div.label.error { background: #e585a2; }
-        td > div.label.total { background: white; }
-
-        th.separator,
-        td.separator { background: #777; }
+        p.none { color: var(--muted); }
     </style>
-    <script language="JavaScript">
-        function toggleClassByID(type, number) {
-            var elements = document.querySelectorAll("#"+type+"_group_"+number);
-            var ii = elements.length;
-            var button = document.querySelector("#"+type+"_group_button"+number);
-
-            while (ii--) {
-                if( elements[ii].className && elements[ii].className.indexOf("in") > -1 ) {
-                    elements[ii].classList.remove("in");
-                    button.innerHTML = "&uarr;"
-                }
-                else {
-                    elements[ii].classList.add("in");
-                    button.innerHTML = "&darr;"
-                }
-            }
-
-
-        }
-    </script>
 </head>
 <body>
 
-<table class="report">
-    <tbody>
-    <tr>
-        <td colspan="3" class="header_text">
-            Unique fails: {{ fails | length }}
-        </td>
-    </tr>
-
-    <tr class="headers">
-        <td width="3%">#</td>
-        <td width="85%">Fail message</td>
-        <td width="12%" class="textlabel">
-            Tests count
-        </td>
-    </tr>
-    {% for failed_message in fails %}
-        {% set test_group_counter = 1 + loop.index0 %}
-    <tr class="group">
-        <td colspan="2">
-            <div class="error_name">{{ failed_message }}</div>
-        </td>
-        <td align="center">
-            <div class="container">
-                <div class="counter">{{ fails[failed_message] | length }}</div>
-                <div class="button">
-                    <a href="#" onclick="toggleClassByID('fail', '{{ test_group_counter }}')" id="fail_group_button{{ test_group_counter }}">&uarr;</a>
-                </div>
-            </div>
-        </td>
-    </tr>
-        {% for test in fails[failed_message] %}
-    <tr class="collapsable" id="fail_group_{{ test_group_counter }}">
-        <td>{{ 1 + loop.index0 }}</td>
-        <td colspan="2">
-            <div class="test_name">
-                {{ test.test_class }}.{{ test.test_name }}
-            </div>
-            <div class="parameters">
-                {{ test.trace_details }}
-            </div>
-            <div class="parameters">
-                {{ test.trace_additional }}
-            </div>
-        </td>
-    </tr>
+{% macro kind(css, title, groups) %}
+<h2>{{ title }}: {{ groups | length }}</h2>
+{% for message, tests in groups.items() %}
+<details class="group {{ css }}">
+    <summary><span class="message">{{ message }}</span><span class="count" title="Tests">{{ tests | length }}</span></summary>
+    <table class="report">
+        <tbody>
+        {% for test in tests %}
+        <tr>
+            <td class="num">{{ loop.index }}</td>
+            <td>
+                <div class="test_name">{{ test.test_class }}.{{ test.test_name }}</div>
+                <div class="parameters">{{ test.trace_details }}</div>
+                <div class="parameters">{{ test.trace_additional }}</div>
+            </td>
+        </tr>
         {% endfor %}
-    {% endfor %}
-    </tbody>
-</table>
+        </tbody>
+    </table>
+</details>
+{% else %}
+<p class="none">None</p>
+{% endfor %}
+{% endmacro %}
 
-<table class="report">
-    <tbody>
-    <tr>
-        <td colspan="3" class="header_text">
-            Unique skips: {{ skips | length }}
-        </td>
-    </tr>
-
-    <tr class="headers">
-        <td width="3%">#</td>
-        <td width="85%">Skip message</td>
-        <td width="12%" class="textlabel">
-            Tests count
-        </td>
-    </tr>
-    {% for skip_message in skips %}
-        {% set test_group_counter = 1 + loop.index0 %}
-    <tr class="group">
-        <td colspan="2">
-            <div class="skip_name">{{ skip_message }}</div>
-        </td>
-        <td align="center">
-            <div class="container">
-                <div class="counter">{{ skips[skip_message] | length }}</div>
-                <div class="button">
-                    <a href="#skip_group_button{{ test_group_counter }}" onclick="toggleClassByID('skip', '{{ test_group_counter }}')" id="skip_group_button{{ test_group_counter }}">&uarr;</a>
-                </div>
-            </div>
-        </td>
-    </tr>
-
-        {% set test_group_counter = 1 + loop.index0 %}
-        {% for test in skips[skip_message] %}
-    <tr class="collapsable" id="skip_group_{{ test_group_counter }}">
-        <td>{{ 1 + loop.index0 }}</td>
-        <td colspan="2">
-            <div class="test_name">
-                {{ test.test_class }}.{{ test.test_name }}
-            </div>
-            <div class="parameters">
-                {{ test.trace_details }}
-            </div>
-            <div class="parameters">
-                {{ test.trace_additional }}
-            </div>
-        </td>
-    </tr>
-        {% endfor %}
-
-    {% endfor %}
-    </tbody>
-</table>
+{{ kind("fail", "Unique fails", fails) }}
+{{ kind("skip", "Unique skips", skips) }}
 
 </body>
 </html>

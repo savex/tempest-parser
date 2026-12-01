@@ -1,4 +1,5 @@
 {% extends "grid_base.html" %}
+{% from "_colors.html" import legend %}
 {% block title %}Trending Report{% endblock %}
 {% block heading %}Trending report{% endblock %}
 {% block style %}
@@ -148,14 +149,7 @@
 }
 {% endblock %}
 {% block body %}
-<ul class="legend" aria-label="Legend">
-  <li style="--swatch: var(--pass)">Passed</li>
-  <li style="--swatch: var(--skip)">Skipped</li>
-  <li style="--swatch: var(--error)">Setup errors</li>
-  <li style="--swatch: var(--fail)">Failed</li>
-  <li style="--swatch: var(--na)">NA</li>
-  <li style="--swatch: var(--added)">Added</li>
-</ul>
+{{ legend() }}
 
 <form id="filters" class="filters" hidden onsubmit="return false">
   <input type="search" id="filter-text" placeholder="Filter by class or test name" aria-label="Filter by class or test name">

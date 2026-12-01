@@ -16,7 +16,7 @@ from testtools import StreamToExtendedDecorator
 from tempest_parser.const import REQUIRED_RUN, Status
 from tempest_parser.manager.models import Result, file_date, parse_seconds
 from tempest_parser.manager.names import TestId, parse_test_id
-from tempest_parser.manager.options import XML_TIME_UNITS, ImportOptions, legacy_options
+from tempest_parser.manager.options import XML_TIME_UNITS, ImportOptions
 from tempest_parser.manager.test_manager import TestsManager
 
 log = logging.getLogger(__name__)
@@ -60,18 +60,13 @@ def k8s_slow_extract(_reason: str) -> tuple[str, str]:
 
 
 class ImporterBase:
-    """Imports one file or stream into a TestsManager; `options` say how (see ImportOptions).
-
-    The keyword arguments taken before 3.1.0 (`status_filters`, `run_name`, `run_date`,
-    `force_single_execution`, `use_raw_names`, `time_unit`) still work with a
-    DeprecationWarning; they go in 4.0.0.
-    """
+    """Imports one file or stream into a TestsManager; `options` say how (see ImportOptions)."""
 
     def __init__(self, test_manager: TestsManager, source: IO[Any],
-                 options: ImportOptions | None = None, **legacy: Any) -> None:
+                 options: ImportOptions | None = None) -> None:
         self.source = source
         self.tm = test_manager
-        self.options = legacy_options(type(self).__name__, options, legacy)
+        self.options = options or ImportOptions()
 
     def execution_name(self, default: str) -> str:
         return self.options.run_name or default
@@ -262,8 +257,8 @@ class RawXMLImporter(XMLImporter):
     """jUnit XML whose test names are used as they are (k8s conformance, pytest)."""
 
     def __init__(self, test_manager: TestsManager, source: IO[Any],
-                 options: ImportOptions | None = None, **legacy: Any) -> None:
-        super().__init__(test_manager, source, options, **legacy)
+                 options: ImportOptions | None = None) -> None:
+        super().__init__(test_manager, source, options)
         self.options = replace(self.options, raw_names=True)
 
 
@@ -297,8 +292,8 @@ class CSVImporter(ImporterBase):
     subtype: int | None = None
 
     def __init__(self, test_manager: TestsManager, source: IO[Any],
-                 options: ImportOptions | None = None, **legacy: Any) -> None:
-        super().__init__(test_manager, source, options, **legacy)
+                 options: ImportOptions | None = None) -> None:
+        super().__init__(test_manager, source, options)
 
         # read all rows, then detect file sub-type
         # by the first row that starts with 'Class' or a tempest test name
@@ -464,8 +459,8 @@ class TParserResult(TestByTestResult):  # type: ignore[misc]
 class SubunitImporter(ImporterBase):
 
     def __init__(self, test_manager: TestsManager, source: IO[Any],
-                 options: ImportOptions | None = None, **legacy: Any) -> None:
-        super().__init__(test_manager, source, options, **legacy)
+                 options: ImportOptions | None = None) -> None:
+        super().__init__(test_manager, source, options)
         self.source = make_stream_binary(source)
 
     def parse(self) -> None:

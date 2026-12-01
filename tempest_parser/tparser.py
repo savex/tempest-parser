@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from importlib import metadata
 from typing import IO, Any, NoReturn, Protocol
 
-from tempest_parser.config import Config, load_config
+from tempest_parser.config import Config, ConfigError, load_config
 from tempest_parser.const import InputFormat
 from tempest_parser.manager.importers import (
     CSVImporter,
@@ -17,7 +17,7 @@ from tempest_parser.manager.importers import (
     SubunitImporter,
     XMLImporter,
 )
-from tempest_parser.manager.options import XML_TIME_UNITS, ImportOptions, legacy_options
+from tempest_parser.manager.options import XML_TIME_UNITS, ImportOptions
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports import reporter
@@ -111,11 +111,8 @@ def parse_run_date(value: str) -> datetime:
 
 
 def make_importer(fmt: InputFormat | None, tm: TestsManager, source: IO[Any],
-                  options: ImportOptions | None = None, **legacy: Any) -> Importer:
-    """The importer of a format for a source. The keyword arguments taken before 3.1.0
-    (`force_single`, `filters`, `run_name`, `run_date`, `xml_time_unit`) still work with a
-    DeprecationWarning; they go in 4.0.0."""
-    options = legacy_options("make_importer", options, legacy)
+                  options: ImportOptions | None = None) -> Importer:
+    """The importer of a format for a source."""
     importer = IMPORTERS.get(fmt) if fmt is not None else None
     if importer is None:
         raise CLIError(f"Unknown input format: {fmt}")
@@ -123,10 +120,8 @@ def make_importer(fmt: InputFormat | None, tm: TestsManager, source: IO[Any],
 
 
 def do_parse_file(source: str | IO[Any], tm: TestsManager, fmt: InputFormat | None = None,
-                  options: ImportOptions | None = None, **legacy: Any) -> None:
-    """Import one file (a path) or stream (an open file, e.g. stdin). The keyword arguments
-    taken before 3.1.0 work as in make_importer."""
-    options = legacy_options("do_parse_file", options, legacy)
+                  options: ImportOptions | None = None) -> None:
+    """Import one file (a path) or stream (an open file, e.g. stdin)."""
     if not isinstance(source, str):
         if fmt != InputFormat.SUBUNIT and hasattr(source, "reconfigure"):
             # text piped in is read as UTF-8 whatever the locale (subunit reads bytes)
@@ -156,9 +151,24 @@ def package_version() -> str:
 # --html-layout: the (trending, errors) report classes for each layout
 HTML_LAYOUTS: dict[str, tuple[type[reporter.HTMLTrendingReport],
                               type[reporter.HTMLErrorsReport]]] = {
-    "table": (reporter.HTMLTrendingReport, reporter.HTMLErrorsReport),
     "grid": (reporter.HTMLTrendingGridReport, reporter.HTMLErrorsGridReport),
+    "table": (reporter.HTMLTrendingReport, reporter.HTMLErrorsReport),
 }
+# the environment variable that sets the layout when --html-layout isn't given
+LAYOUT_VARIABLE = "TPARSER_HTML_LAYOUT"
+
+
+def html_layout(option: str | None, config: Config) -> str:
+    """The HTML layout: --html-layout, else TPARSER_HTML_LAYOUT, else the config key
+    default_html_layout (grid unless the file says otherwise)."""
+    if option:
+        return option
+    value = os.environ.get(LAYOUT_VARIABLE, "").strip().lower()
+    if not value:
+        return config.html_layout
+    if value not in HTML_LAYOUTS:
+        raise CLIError(f"{LAYOUT_VARIABLE}={value} is not one of: {', '.join(HTML_LAYOUTS)}")
+    return value
 
 
 def build_parser() -> MyParser:
@@ -209,9 +219,10 @@ def build_parser() -> MyParser:
     parser.add_argument(
         "-r", "--html-trending-filename", help="Write the HTML trending report")
     parser.add_argument(
-        "--html-layout", choices=sorted(HTML_LAYOUTS), default="table",
-        help="Layout of the HTML reports: tables (default) or CSS grid (sticky headers, "
-             "light/dark switch, collapsible error groups)")
+        "--html-layout", choices=list(HTML_LAYOUTS),
+        help="Layout of the HTML reports: CSS grid (sticky headers, light/dark switch, "
+             f"collapsible error groups) or tables for old browsers. Default: {LAYOUT_VARIABLE}, "
+             "else the config's default_html_layout, else grid")
     parser.add_argument(
         "-e", "--html-errors-filename",
         help="Write the HTML unique errors report (single file input only)")
@@ -224,7 +235,7 @@ def read_config(path: str | None) -> Config:
     """The settings of --config-file, or of the packaged config file."""
     try:
         return load_config(path)
-    except FileNotFoundError as e:
+    except (FileNotFoundError, ConfigError) as e:
         raise CLIError(str(e)) from None
 
 
@@ -268,15 +279,15 @@ def collect_inputs(args: argparse.Namespace, input_fmt: InputFormat | None) -> l
 
 
 def write_reports(args: argparse.Namespace, tests_manager: TestsManager,
-                  detailed: bool) -> None:
+                  detailed: bool, layout: str) -> None:
     if args.html_trending_filename:
         log.info("Generating HTML Trending report...")
-        trending = HTML_LAYOUTS[args.html_layout][0]()
+        trending = HTML_LAYOUTS[layout][0]()
         reporter.ReportToFile(trending, args.html_trending_filename)(
             tests_manager, detailed=detailed)
     if args.html_errors_filename:
         log.info("Generating HTML Errors report...")
-        errors = HTML_LAYOUTS[args.html_layout][1]()
+        errors = HTML_LAYOUTS[layout][1]()
         reporter.ReportToFile(errors, args.html_errors_filename)(tests_manager)
     if args.csv_file is not None:
         log.info("Generating CSV report...")
@@ -300,6 +311,7 @@ def check_fail_on(statuses: Iterable[str], tests_manager: TestsManager) -> int:
 def run(args: argparse.Namespace) -> int:
     config = read_config(args.config_file)
     detailed = args.detailed or config.detailed
+    layout = html_layout(args.html_layout, config)
     input_fmt = InputFormat(args.input_format) if args.input_format else None
 
     inputs = collect_inputs(args, input_fmt)
@@ -316,7 +328,7 @@ def run(args: argparse.Namespace) -> int:
     for source, fmt, force_single in inputs:
         do_parse_file(source, tests_manager, fmt, replace(options, force_single=force_single))
 
-    write_reports(args, tests_manager, detailed)
+    write_reports(args, tests_manager, detailed, layout)
     return check_fail_on(args.fail_on, tests_manager) if args.fail_on else 0
 
 

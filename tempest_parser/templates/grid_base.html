@@ -1,3 +1,4 @@
+{% from "_colors.html" import light_dark, legend_style %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,18 +16,7 @@
   :root:has(#theme-dark:checked) { color-scheme: dark; }
   :root {
     color-scheme: light dark;
-    --bg: light-dark(#fff, #16181a);
-    --fg: light-dark(#111, #e6e6e6);
-    --muted: light-dark(#666, #9a9a9a);
-    --line: light-dark(#bbb, #3a3d40);
-    --head: light-dark(#105a10, #0d3f0d);
-    --pass: light-dark(#6c6, #2f7d2f);
-    --fail: light-dark(#a50000, #c83a3a);
-    --skip: light-dark(#ccb226, #8f7b12);
-    --error: light-dark(#e585a2, #a54563);
-    --na: #777;
-    --required: light-dark(#aaa, #555);
-    --added: light-dark(#fcc, #5b4660);
+{{ light_dark() }}
   }
 }
 
@@ -60,14 +50,8 @@
     & input:focus-visible + label { outline: 2px solid var(--head); outline-offset: 1px; }
     & svg { inline-size: 14px; block-size: 14px; }
   }
-  .legend {
-    display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; padding: 0; list-style: none;
-    & li { display: inline-flex; align-items: center; gap: 4px; }
-    & li::before {
-      content: ""; inline-size: 1.4em; block-size: 1em; background: var(--swatch);
-      border: 1px solid var(--line);
-    }
-  }
+{{ legend_style() }}
+  .footer { margin: 12px 0 0; color: var(--muted); font-size: 0.9em; }
 }
 
 @layer print {
@@ -115,5 +99,6 @@
   </script>
 </div>
 {% block body %}{% endblock %}
+<p class="footer">Old browser? Use <code>--html-layout table</code></p>
 </body>
 </html>
