@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Errors Report</title>
+<title>Errors report</title>
 <style>
 /* grid reports: shared colours, theme switch and page styles; each report adds its own */
 @layer tokens, base, layout, cells, filters, print;
@@ -96,6 +96,7 @@
   }
   .kind { --cols: [num] var(--num-w) [main] minmax(0, 1fr) [time] var(--time-w); margin: 0 0 16px; }
   .kind.fail { --kind: var(--fail); }
+  .kind.error { --kind: var(--error); }
   .kind.skip { --kind: var(--skip); }
   .kind > h2 {
     position: sticky; inset-block-start: 0; z-index: 2;
@@ -228,6 +229,7 @@
 run_4.log &middot; 23/11/2026 22:08 GMT</p>
 <nav class="kinds" aria-label="Sections">
   <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: 2</a>
+  <a class="kind-link" href="#errors" style="--kind: var(--error)">Unique errors: 0</a>
   <a class="kind-link" href="#skips" style="--kind: var(--skip)">Unique skips: 1</a>
 </nav>
 
@@ -244,21 +246,6 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
   <details class="group">
     <summary>
       <span class="chevron"></span>
-      <span class="message">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}
-</span>
-      <span class="count"><span title="Tests">1</span></span>
-    </summary>
-    <div class="row">
-      <div class="num">1</div>
-      <div class="test">
-        <span class="name">tempest.api.network.test_networks.NetworksTestJSON.test_create_delete_subnet_with_dhcp_enabled</span>
-<span class="params">{u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</span><span class="params">Conflict: An object with that identifier already exists</span>      </div>
-      <div class="time">9.67s</div>
-    </div>
-  </details>
-  <details class="group">
-    <summary>
-      <span class="chevron"></span>
       <span class="message">Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}
 </span>
       <span class="count"><span title="Tests">1</span></span>
@@ -271,6 +258,26 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
       <div class="time">3.93s</div>
     </div>
   </details>
+  <details class="group">
+    <summary>
+      <span class="chevron"></span>
+      <span class="message">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}
+</span>
+      <span class="count"><span title="Tests">1</span></span>
+    </summary>
+    <div class="row">
+      <div class="num">1</div>
+      <div class="test">
+        <span class="name">tempest.api.network.test_networks.NetworksTestJSON.test_create_delete_subnet_with_dhcp_enabled</span>
+<span class="params">{u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</span><span class="params">Conflict: An object with that identifier already exists</span>      </div>
+      <div class="time">9.67s</div>
+    </div>
+  </details>
+</section>
+
+<section class="kind error" id="errors">
+  <h2>Unique errors: 0</h2>
+  <p class="none">None</p>
 </section>
 
 <section class="kind skip" id="skips">
@@ -278,7 +285,7 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
   <details class="group">
     <summary>
       <span class="chevron"></span>
-      <span class="message">Fail message can&#39;t be extracted</span>
+      <span class="message">No reason given</span>
       <span class="count"><span title="Tests">1</span></span>
     </summary>
     <div class="row">

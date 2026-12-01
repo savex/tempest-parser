@@ -131,11 +131,14 @@ Note that it needs a single test run file:
 tparser -e errors.html single_run.json
 ```
 
-This report groups FAILs and SKIPs by their main message to produce lists of unique errors and skips.
-Each message is a collapsible group; the grid layout adds a filter, **Expand all** / **Collapse all**
+This report groups FAILs, ERRORs and SKIPs by their main message to produce lists of unique failures,
+errors and skips, the groups with the most tests first. Each message is a collapsible group listing its
+tests with their options, uuid and time; the grid layout adds a filter, **Expand all** / **Collapse all**
 buttons and the same light / dark switch as the trending report.
-If there is no main message, it is taken from the trace: the line starting with `Details: ` becomes the main
-message, and additional lines are those that:
+If there is no main message, it is taken from the trace: the first of the additional lines, up to its
+`:`, becomes the main message (a skip without either says `No reason given`). Each test shows the text
+after `Details: ` and the additional lines, which are the trace lines that:
+- aren't blank
 - don't start with whitespace (regular expression `\s`)
 - don't start with `Trace`
 

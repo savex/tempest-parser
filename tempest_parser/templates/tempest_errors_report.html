@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Tempest Presorted Errors Report</title>
+    <title>Errors report</title>
     <style>
         /* table layout, for browsers without CSS grid features: the grid reports' colours
            (light, or dark when the system asks for it) without the theme switch */
@@ -57,6 +57,7 @@
             color: var(--fg);
         }
         details.fail > summary > .message { background: var(--fail); color: #fff; }
+        details.error > summary > .message { background: var(--error); color: #000; }
         details.skip > summary > .message { background: var(--skip); color: #000; font-size: small; }
 
         table.report {
@@ -71,6 +72,9 @@
             vertical-align: top;
         }
         table.report td.num { width: 3%; }
+        table.report td.time { width: 12%; text-align: right; color: var(--muted); }
+        table.report td.time.slowest { font-weight: bold; color: var(--fg); }
+        h1 { font-size: small; margin: 0 0 6px; }
 
         .test_name { text-align: left; }
         .parameters {
@@ -94,10 +98,12 @@
         <tr>
             <td class="num">{{ loop.index }}</td>
             <td>
-                <div class="test_name">{{ test.test_class }}.{{ test.test_name }}</div>
-                <div class="parameters">{{ test.trace_details }}</div>
-                <div class="parameters">{{ test.trace_additional }}</div>
+                <div class="test_name">{{ test.test_class }}.{{ test.test_name }}{{ test.test_options }}</div>
+                {% if test.uuid %}<div class="parameters">{{ test.uuid }}</div>{% endif %}
+                {% if test.trace_details %}<div class="parameters">{{ test.trace_details }}</div>{% endif %}
+                {% for line in test.trace_additional %}<div class="parameters">{{ line }}</div>{% endfor %}
             </td>
+            <td class="time{% if test.slowest %} slowest{% endif %}">{{ format_seconds(test.time) }}</td>
         </tr>
         {% endfor %}
         </tbody>
@@ -108,7 +114,9 @@
 {% endfor %}
 {% endmacro %}
 
+<h1>Errors report</h1>
 {{ kind("fail", "Unique fails", fails) }}
+{{ kind("error", "Unique errors", errors) }}
 {{ kind("skip", "Unique skips", skips) }}
 
 </body>

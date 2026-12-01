@@ -188,6 +188,7 @@ class HTMLErrorsReport(_HTMLReport):
     def _extend_data(self, data: Data, tests_manager: TestsManager) -> None:
         groups = group_by_message(tests_manager, [run.name for run in data["executions"]])
         data["fails"] = groups.fails
+        data["errors"] = groups.errors
         data["skips"] = groups.skips
 
 

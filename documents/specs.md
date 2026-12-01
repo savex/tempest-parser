@@ -175,14 +175,17 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   restores it before the report is drawn. Needs a browser with `subgrid`, `:has()`, `light-dark()` and
   CSS nesting (browsers from 2024 on). Printing drops the scrolling, the sticky parts and the switch, in
   light colours.
-- **Errors, table layout** (`--html-layout table`, `templates/tempest_errors_report.html`): `FAIL` and `SKIP` results from one run, grouped by main
-  message (`reports/errors.py`, `group_by_message`). The main message is the result message (a message
-  starting with `Trace` is read as the trace); if there is none, it is the first trace line that doesn't
-  start with whitespace or `Trace`, up to its `:`; with neither such lines nor a `Details:` line it is
-  `Fail message can't be extracted`. Each test shows its `Details:` text and the other such lines.
+- **Errors, table layout** (`--html-layout table`, `templates/tempest_errors_report.html`): `FAIL`, `ERROR`
+  and `SKIP` results from one run, in three sections (fails, errors, skips), grouped by main message
+  (`reports/errors.py`, `group_by_message`); the groups with the most tests come first, then by message.
+  The main message is the result message (a message starting with `Trace` is read as the trace); if
+  there is none, it is the first non-blank trace line that doesn't start with whitespace or `Trace`, up
+  to its `:`; with neither such lines nor a `Details:` line it is `No reason given` for a skip and
+  `Fail message can't be extracted` otherwise. Each test shows its class, name and options, uuid, time
+  (in bold for the run's slowest tests), its `Details:` text and the other such lines, one per line.
   Each message is a `<details>` group (closed at first) that opens to a table of its tests; no script.
 - **Errors, grid layout** (the default, `templates/tempest_errors_grid.html`): the same groups.
-  Under the run's file name and date, links jump to the fails and skips sections, whose titles stick
+  Under the run's file name and date, links jump to the fails, errors and skips sections, whose titles stick
   to the top. Each message is a `<details>` group (closed at first) whose summary row shows the
   message and its number of tests; open, it lists each test (class, name and options, the `Details:`
   line and the other trace lines) with its time, in bold for the run's slowest tests. The groups

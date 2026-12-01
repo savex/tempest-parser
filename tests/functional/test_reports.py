@@ -78,7 +78,7 @@ def test_errors_grid_report_without_errors():
     tm.add_execution("run1", DATE)
     tm.add_result("run1", TestId(SERVERS, "test_a"), Result("OK", 1.0))
     html = reporter.HTMLErrorsGridReport()(tm)
-    assert html.count('<p class="none">None</p>') == 2
+    assert html.count('<p class="none">None</p>') == 3
     assert "<details" not in html
 
 

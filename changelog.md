@@ -24,6 +24,7 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   the HTML layout when `--html-layout` isn't given. Precedence: option, variable, config, `grid`; an
   unknown value is an error naming where it came from (plan item 32).
 - Grid reports end with a line pointing old browsers to `--html-layout table`.
+- Errors report: an **Errors** section for `ERROR` results, between fails and skips (plan item 36).
 - `documents/refactoring.md`: items 36–47 (section M) plan improvements to the unique errors report;
   they ship with the grid default and the removals as 3.5.0 (instead of 4.0.0 and 4.x).
 
@@ -34,6 +35,9 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
 - The table layout uses the grid layout's colours (one table of light and dark values in
   `templates/_colors.html`, dark when the system is) and its legend; the table errors report groups
   messages in `<details>` elements instead of its own toggle script.
+- Errors report: both layouts show each test's class, name, options, uuid and time and have one title,
+  "Errors report"; trace lines are shown one per line; the groups with the most tests come first
+  (plan items 37–39).
 - Config: a boolean outside `configparser`'s words (`yeah`, `yup`, `certainly`, `uh-huh`, `t`, `y`, ...) is
   an error (exit code 1) instead of a warning.
 
@@ -45,6 +49,11 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   `run_name`, `run_date`, `force_single_execution`, `use_raw_names`, `time_unit`, `force_single`,
   `filters`, `xml_time_unit`): pass `options=ImportOptions(...)`.
 - `tempest_parser.utils` (`ParserConfigFile`): use `tempest_parser.config.load_config`.
+
+### Fixed
+- Errors report: `ERROR` results (setUpClass failures and the like) were left out.
+- Errors report: a skip without a reason was grouped under "Fail message can't be extracted"; it is
+  "No reason given" now. A blank line in a trace no longer makes main messages such as ", ValueError".
 
 ## [3.1.0] - 2026-12-01
 

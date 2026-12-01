@@ -1,5 +1,5 @@
 {% extends "grid_base.html" %}
-{% block title %}Errors Report{% endblock %}
+{% block title %}Errors report{% endblock %}
 {% block heading %}Errors report{% endblock %}
 {% block style %}
 @layer tokens {
@@ -22,6 +22,7 @@
   }
   .kind { --cols: [num] var(--num-w) [main] minmax(0, 1fr) [time] var(--time-w); margin: 0 0 16px; }
   .kind.fail { --kind: var(--fail); }
+  .kind.error { --kind: var(--error); }
   .kind.skip { --kind: var(--skip); }
   .kind > h2 {
     position: sticky; inset-block-start: 0; z-index: 2;
@@ -130,8 +131,9 @@
       <div class="num">{{ loop.index }}</div>
       <div class="test">
         <span class="name">{{ test.test_class }}.{{ test.test_name }}{{ test.test_options }}</span>
+        {% if test.uuid %}<span class="params">{{ test.uuid }}</span>{% endif %}
         {% if test.trace_details %}<span class="params">{{ test.trace_details }}</span>{% endif %}
-        {% if test.trace_additional %}<span class="params">{{ test.trace_additional }}</span>{% endif %}
+        {% for line in test.trace_additional %}<span class="params">{{ line }}</span>{% endfor %}
       </div>
       <div class="time{% if test.slowest %} slowest{% endif %}">{{ format_seconds(test.time) }}</div>
     </div>
@@ -148,6 +150,7 @@
 </p>
 <nav class="kinds" aria-label="Sections">
   <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: {{ fails | length }}</a>
+  <a class="kind-link" href="#errors" style="--kind: var(--error)">Unique errors: {{ errors | length }}</a>
   <a class="kind-link" href="#skips" style="--kind: var(--skip)">Unique skips: {{ skips | length }}</a>
 </nav>
 
@@ -160,6 +163,7 @@
 </form>
 
 {{ kind("fail", "Unique fails", fails) }}
+{{ kind("error", "Unique errors", errors) }}
 {{ kind("skip", "Unique skips", skips) }}
 
 <script>

@@ -4,7 +4,7 @@ Make the package easier to change: shorter functions, one place for each rule (s
 counts, package files), and one HTML layout as the default.
 Then make the unique errors report better for triage (items 36–47).
 
-Status: **steps 1–5 done** (items 26–35; 3.1.0 released); next: steps 6–9 (errors report items 36–47), then release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–6 done** (items 26–39; 3.1.0 released); next: step 7 (items 40, 41 and 43), then steps 8–9 and release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -169,7 +169,7 @@ Items 36–47 make the unique errors report (`-e`) more useful for triage. They 
 so each one regenerates the examples. The grouping lives in `reports/errors.py` (item 30); both
 layouts read the same `ErrorGroups`.
 
-### 36. ERROR results in the report
+### 36. ERROR results in the report — done
 
 `group_by_message` keeps only `FAIL` and `SKIP`, so `ERROR` results (setUpClass failures and the
 like) never show, though they often cause other failures.
@@ -179,7 +179,7 @@ like) never show, though they often cause other failures.
 - Done when: a functional test groups an `ERROR` result; the examples show the section (empty when
   the run has none).
 
-### 37. Same fields in both layouts
+### 37. Same fields in both layouts — done
 
 The table layout shows neither the test options nor the time; neither layout shows the uuid. The
 titles differ ("Tempest Presorted Errors Report", "Errors report").
@@ -187,14 +187,14 @@ titles differ ("Tempest Presorted Errors Report", "Errors report").
 - Each test shows class, name, options, uuid and time in both layouts; one title, "Errors report".
 - Done when: a test renders both layouts from one manager and finds the same fields in each.
 
-### 38. Skip wording and readable trace lines
+### 38. Skip wording and readable trace lines — done
 
 - A skip without a reason is grouped under "No reason given", not "Fail message can't be extracted".
 - `trace_additional` keeps its lines (a tuple) instead of joining them with ", "; the templates show
   one line each.
 - Done when: `split_message` tests cover both; the examples show the new wording.
 
-### 39. Largest groups first
+### 39. Largest groups first — done
 
 - Groups are sorted by test count (descending), then by message, instead of first-seen order.
 - Done when: a functional test checks the order.

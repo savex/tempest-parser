@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Tempest Presorted Errors Report</title>
+    <title>Errors report</title>
     <style>
         /* table layout, for browsers without CSS grid features: the grid reports' colours
            (light, or dark when the system asks for it) without the theme switch */
@@ -92,6 +92,7 @@
             color: var(--fg);
         }
         details.fail > summary > .message { background: var(--fail); color: #fff; }
+        details.error > summary > .message { background: var(--error); color: #000; }
         details.skip > summary > .message { background: var(--skip); color: #000; font-size: small; }
 
         table.report {
@@ -106,6 +107,9 @@
             vertical-align: top;
         }
         table.report td.num { width: 3%; }
+        table.report td.time { width: 12%; text-align: right; color: var(--muted); }
+        table.report td.time.slowest { font-weight: bold; color: var(--fg); }
+        h1 { font-size: small; margin: 0 0 6px; }
 
         .test_name { text-align: left; }
         .parameters {
@@ -119,23 +123,8 @@
 <body>
 
 
+<h1>Errors report</h1>
 <h2>Unique fails: 2</h2>
-<details class="group fail">
-    <summary><span class="message">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}
-</span><span class="count" title="Tests">1</span></summary>
-    <table class="report">
-        <tbody>
-        <tr>
-            <td class="num">1</td>
-            <td>
-                <div class="test_name">tempest.api.network.test_networks.NetworksTestJSON.test_create_delete_subnet_with_dhcp_enabled</div>
-                <div class="parameters">{u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</div>
-                <div class="parameters">Conflict: An object with that identifier already exists</div>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</details>
 <details class="group fail">
     <summary><span class="message">Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}
 </span><span class="count" title="Tests">1</span></summary>
@@ -145,26 +134,42 @@
             <td class="num">1</td>
             <td>
                 <div class="test_name">tempest.api.identity.admin.test_users.UsersTestJSON.test_delete_user</div>
-                <div class="parameters">{u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</div>
-                <div class="parameters">NotFound: Object not found</div>
-            </td>
+<div class="parameters">{u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</div><div class="parameters">NotFound: Object not found</div>            </td>
+            <td class="time">3.93s</td>
+        </tr>
+        </tbody>
+    </table>
+</details>
+<details class="group fail">
+    <summary><span class="message">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}
+</span><span class="count" title="Tests">1</span></summary>
+    <table class="report">
+        <tbody>
+        <tr>
+            <td class="num">1</td>
+            <td>
+                <div class="test_name">tempest.api.network.test_networks.NetworksTestJSON.test_create_delete_subnet_with_dhcp_enabled</div>
+<div class="parameters">{u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</div><div class="parameters">Conflict: An object with that identifier already exists</div>            </td>
+            <td class="time">9.67s</td>
         </tr>
         </tbody>
     </table>
 </details>
 
+<h2>Unique errors: 0</h2>
+<p class="none">None</p>
+
 <h2>Unique skips: 1</h2>
 <details class="group skip">
-    <summary><span class="message">Fail message can&#39;t be extracted</span><span class="count" title="Tests">1</span></summary>
+    <summary><span class="message">No reason given</span><span class="count" title="Tests">1</span></summary>
     <table class="report">
         <tbody>
         <tr>
             <td class="num">1</td>
             <td>
                 <div class="test_name">tempest.api.compute.servers.test_servers.ServersTestJSON.test_create_server_with_ipv6_addr_only</div>
-                <div class="parameters"></div>
-                <div class="parameters"></div>
             </td>
+            <td class="time">0.00s</td>
         </tr>
         </tbody>
     </table>
