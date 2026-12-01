@@ -47,15 +47,18 @@ named after the file. The log has no date, so the run is dated by the file's mod
 """
 import logging
 import re
+import warnings
 from collections.abc import Iterable
 from datetime import datetime
 from typing import IO
 
+from tempest_parser.const import Status
 from tempest_parser.manager.models import file_date, parse_seconds
+from tempest_parser.manager.names import TestId, parse_test_id
 from tempest_parser.manager.test_manager import TestsManager
 
-# (class, test name, uuid, options)
-TestId = tuple[str, str, str, str]
+# (class, test name, uuid, options): the old split_test_id result
+SplitId = tuple[str, str, str, str]
 
 log = logging.getLogger(__name__)
 
@@ -75,9 +78,6 @@ _RESULT_RE = re.compile(
     r"^\{\d+\}\s+(?P<id>(?:setUpClass|tearDownClass) \([^)]*\)|\S+)"
     r"(?:\s+\[(?P<time>\d+(?:\.\d+)?)s[^\]]*\])?\s+\.\.\.\s+(?P<status>[A-Za-z_]+)"
     r"(?::\s*(?P<reason>.*))?$")
-# a full test id: class.test_name[tags](options)
-_ID_RE = re.compile(
-    r"^(?P<cls>[A-Za-z_][\w.]*?)\.(?P<name>[^.\[\]()\s]+)(?P<tags>\[[^\]]*\])?(?P<options>\(.*\))?$")
 _SLOWEST_RE = re.compile(r"^Slowest \d+ tests? took")
 _SLOWEST_TABLE_ROW_RE = re.compile(r"^(?P<id>\S+)\s+\d+(?:\.\d+)?$")
 _SUMMARY_RE = re.compile(r"^Ran:? \d+ tests? in ")
@@ -85,9 +85,6 @@ _SUMMARY_RE = re.compile(r"^Ran:? \d+ tests? in ")
 _HEAD_PREFIX_RE = re.compile(r"^(FAIL|ERROR): ")
 _CAPTURED_RE = re.compile(r"^Captured (?P<name>[\w-]+):$")
 
-# stestr result words; anything else is upper-cased
-_STATUS = {"ok": "OK", "success": "OK", "failed": "FAIL", "fail": "FAIL", "skipped": "SKIP",
-           "skip": "SKIP", "error": "ERROR", "xfail": "X_FAIL", "uxsuccess": "X_OK"}
 
 FLOW, SLOWEST, SLOWEST_TABLE, FAIL_HEAD, FAIL_BODY = range(5)
 
@@ -96,22 +93,31 @@ def _is_rule(line: str, char: str, length: int = 20) -> bool:
     return len(line) >= length and line == char * len(line)
 
 
-def split_test_id(test_id: str) -> TestId | None:
-    """(class, test name, uuid, options) of "class.test_name[id-x,tags](options)" or
-    "setUpClass (class)"; None when it isn't a test id."""
-    setup = _SETUP_RE.match(test_id)
-    if setup:
-        if setup.group("rest") != ")":
-            return None
-        return setup.group("kind"), setup.group("prefix"), "", ""
-    match = _ID_RE.match(test_id)
-    if match is None:
+def split_test_id(test_id: str) -> SplitId | None:
+    """(class, test name, uuid, options) of "class.test_name[id-x,tags](options)", or
+    (fixture, class, "", "") of "setUpClass (class)"; None when it isn't a test id.
+
+    Deprecated since 3.1.0, removed in 4.0.0: use
+    `tempest_parser.manager.names.parse_test_id(text, any_package=True)`.
+    """
+    warnings.warn("split_test_id is deprecated and goes in 4.0.0; use "
+                  "tempest_parser.manager.names.parse_test_id(text, any_package=True)",
+                  DeprecationWarning, stacklevel=2)
+    test = _test_id(test_id)
+    if test is None:
         return None
-    uuid = ""
-    for tag in (match.group("tags") or "[]")[1:-1].split(","):
-        if tag.startswith("id-"):
-            uuid = tag
-    return match.group("cls"), match.group("name"), uuid, match.group("options") or ""
+    return (*_target(test), test.uuid, test.options)
+
+
+def _test_id(text: str) -> TestId | None:
+    """A test id in a log: any package counts, as the log names its classes itself."""
+    return parse_test_id(text, any_package=True)
+
+
+def _target(test: TestId) -> tuple[str, str]:
+    """(class name, test name) as TestsManager takes them: a class fixture failure is stored
+    as class "setUpClass" (or "tearDownClass") with the class as the test name."""
+    return (test.setup, test.cls) if test.setup else (test.cls, test.name)
 
 
 def _attachment_trace(lines: list[str]) -> list[str]:
@@ -265,16 +271,16 @@ class TempestLogParser:
     # results: stestr layout
 
     def _result_line(self, match: re.Match[str]) -> None:
-        test = split_test_id(match.group("id"))
+        test = _test_id(match.group("id"))
         self._state = FLOW
         if test is None:
             log.debug("Unknown test id in line: %s", match.group(0))
             return
-        status = _STATUS.get(match.group("status").lower(), match.group("status").upper())
-        class_name, test_name, uuid, options = test
+        status = Status.parse(match.group("status"))
+        class_name, test_name = _target(test)
         reason = match.group("reason") or ""
-        self._add_result(class_name, test_name, uuid, options, status, match.group("time"),
-                         message=reason if status == "SKIP" else "")
+        self._add_result(class_name, test_name, test.uuid, test.options, status,
+                         match.group("time"), message=reason if status == "SKIP" else "")
         # the attachments printed under the line: kept for failures, dropped otherwise
         self._state = FAIL_BODY
         self._head = match.group("id") if status not in ("OK", "SKIP", "X_FAIL") else None
@@ -296,10 +302,10 @@ class TempestLogParser:
 
     def _slowest_table_line(self, line: str) -> None:
         row = _SLOWEST_TABLE_ROW_RE.match(line)
-        test = split_test_id(row.group("id")) if row else None
+        test = _test_id(row.group("id")) if row else None
         if test is not None:
             self._slowest_rows = True
-            self._mark_slowest(*test)
+            self._mark_slowest(*_target(test), test.uuid, test.options)
         elif self._slowest_rows and not line:
             self._state = FLOW
 
@@ -316,7 +322,7 @@ class TempestLogParser:
             # stestr's failure list: a test id over a line of dashes starts the next failure
             previous = self._trace[-1]
             before = self._trace[-2] if len(self._trace) > 1 else ""
-            if split_test_id(previous) and not before.strip():
+            if _test_id(previous) and not before.strip():
                 self._trace.pop()
                 self._end_failure()
                 self._head = previous
@@ -330,12 +336,13 @@ class TempestLogParser:
         self._head, self._trace = None, []
         if head is None:
             return
-        test = split_test_id(head if head.startswith(("setUpClass", "tearDownClass"))
-                             else head.split()[0])
+        test = _test_id(head if head.startswith(("setUpClass", "tearDownClass"))
+                        else head.split()[0])
         if test is None:
             # a section title such as "Totals", not a test
             return
-        class_name, test_name, uuid, options = test
+        class_name, test_name = _target(test)
+        uuid, options = test.uuid, test.options
         if (class_name, test_name, options) in self._filtered:
             return
         lines = _attachment_trace(lines)

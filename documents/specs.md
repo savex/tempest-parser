@@ -82,7 +82,7 @@ one of its statuses.
   test (the trace, without the 4-space indent; other attachments are dropped when there is a traceback),
   the `Failed N tests - output below:` list, the `Totals` summary (`Ran: N tests in …`) and the
   `Slowest Tests:` table of `stestr --slowest`. A skip reason becomes the message. Test ids are split
-  into class (everything before the last dotted name), name, UUID (`id-…` tag) and options.
+  as in section 4.
 - A CI timestamp prefix on every line (`2026-01-01 10:00:00.123456 | `, with an optional `host | `, as in
   Zuul job output) is removed first.
 - An own CSV export imports every run column. Each run is dated from its header cell (else the file's
@@ -100,6 +100,14 @@ one of its statuses.
 A test is identified by **class name**, **test name**, **UUID** (`[id-...]`) and **options** (tags in
 brackets). With raw names (`r_xml`) the full name is used as is.
 
+Test ids are split by `manager/names.py` (`parse_test_id` → `TestId`), the same way for every format:
+`package.module.Class.test_name[tags](options)`, where the class is dotted words, the test name the last
+dotted part (no brackets, parentheses or spaces), and the tags and options are optional; the UUID is the
+last `id-…` tag and the other tags are kept. `setUpClass (Class)` / `tearDownClass (Class)` name a class
+fixture, and a `unittest2.a.b.` prefix is dropped. Baseline lists, XML, Rally JSON and subunit only take
+tempest, cvp_checks and tempest plugin packages (`*_tempest_plugin`, `*_tempest_tests`); the `log` parser
+takes any package. A baseline list's blank lines are skipped.
+
 | Status | Meaning |
 |---|---|
 | `OK` | Passed |
@@ -109,8 +117,12 @@ brackets). With raw names (`r_xml`) the full name is used as is.
 | `X_FAIL` / `X_OK` | Expected failure / unexpected success (Rally, CSV) |
 | `R` | Listed in the baseline (`required`) but not run |
 
-The statuses are `const.Status`; results keep the status as a plain string, so values from imported CSV
-files that aren't listed still pass through. Each result also records the time (seconds, or none), the
+The statuses are `const.Status`. Every importer reads result words with `Status.parse`, ignoring case:
+`ok`/`success` → `OK`; `fail`/`failed`/`failure` → `FAIL`; `error`/`system-err` → `ERROR`;
+`skip`/`skipped` → `SKIP`; `xfail` → `X_FAIL`; `uxsuccess`/`usuccess` → `X_OK`. Any other word is kept
+upper-cased, so results keep the status as a plain string and values that aren't listed still pass
+through. In XML only the `skipped`, `failure`, `error` and `system-err` elements of a test case set its
+status; other elements (`properties`, ...) are ignored. Each result also records the time (seconds, or none), the
 slowest-test flag, a setup-failure flag, the message and the trace.
 
 ## 5. Data model

@@ -9,52 +9,27 @@ from tempest_parser.manager.test_manager import TestsManager
 from ..conftest import PORTS, SERVERS
 
 
-@pytest.mark.parametrize("name, expected", [
-    (SERVERS + ".test_create_server[id-1111,smoke]",
+@pytest.mark.parametrize("name, raw, expected", [
+    (SERVERS + ".test_create_server[id-1111,smoke]", False,
      (SERVERS, "test_create_server", "id-1111", "", ["smoke"])),
-    (SERVERS + ".test_delete_server[id-2222]",
-     (SERVERS, "test_delete_server", "id-2222", "", [])),
-    (SERVERS + ".test_ipv6[id-3333](ipv6)",
-     (SERVERS, "test_ipv6", "id-3333", "(ipv6)", [])),
-    (SERVERS + ".test_plain",
-     (SERVERS, "test_plain", "", "", [])),
-    ("setUpClass (" + SERVERS + ")",
-     (SERVERS, "", "", "", [])),
-    ("cvp_checks.tests.test_mtu.test_mtu",
-     ("cvp_checks.tests.test_mtu", "test_mtu", "", "", [])),
-    ("other.module.Class.test_x", ("", "", "", "", [])),
-    ("tearDownClass (" + SERVERS + ")", (SERVERS, "", "", "", [])),
-    (SERVERS + ".test_tags[smoke,id-4444,negative]",
-     (SERVERS, "test_tags", "id-4444", "", ["smoke", "negative"])),
-    ("unittest2.loader.ModuleImportFailure." + SERVERS + ".test_x[id-5555]",
-     (SERVERS, "test_x", "id-5555", "", [])),
-    ("neutron_tempest_plugin.api.test_trunk.TrunkTestJSON.test_create_trunk",
-     ("neutron_tempest_plugin.api.test_trunk.TrunkTestJSON", "test_create_trunk", "", "", [])),
-    ("sample_tempest_tests.api.SampleTest.test_y",
-     ("sample_tempest_tests.api.SampleTest", "test_y", "", "", [])),
-    # fixed: dots in the options no longer split the class there
-    (SERVERS + ".test_mtu[id-6666](1.5)", (SERVERS, "test_mtu", "id-6666", "(1.5)", [])),
-    # fixed: an empty tag list gives no tags, not [""]
-    (SERVERS + ".test_empty[]", (SERVERS, "test_empty", "", "", [])),
-    # fixed: raised IndexError
-    ("tempest", ("", "", "", "", [])),
-    ("tempest_plugin_x", ("", "", "", "", [])),
+    (SERVERS + ".test_create_server[id-1111,smoke]", True,
+     (SERVERS, "test_create_server[id-1111,smoke]", "", "", [])),
+    ("setUpClass (" + SERVERS + ")", False, (SERVERS, "", "", "", [])),
+    ("other.module.Class.test_x", False, ("", "", "", "", [])),
 ])
-def test_split_test_name(name, expected):
-    assert TestsManager.split_test_name(name) == expected
+def test_split_test_name_deprecated(name, raw, expected):
+    with pytest.deprecated_call(match="parse_test_id"):
+        assert TestsManager.split_test_name(name, raw_names=raw) == expected
 
 
-@pytest.mark.parametrize("prefix", ["", "unittest2.loader.ModuleImportFailure."])
-def test_split_test_name_raw_keeps_dotted_options(prefix):
-    # fixed: the unittest2 form ignored raw_names, dots in options split the class
-    assert TestsManager.split_test_name(prefix + SERVERS + ".test_x[id-1](1.5)", raw_names=True) \
-        == (SERVERS, "test_x[id-1](1.5)", "", "", [])
-
-
-def test_split_test_name_raw_keeps_brackets():
-    _, test, uuid, options, _ = TestsManager.split_test_name(
-        SERVERS + ".test_create_server[id-1111,smoke]", raw_names=True)
-    assert (test, uuid, options) == ("test_create_server[id-1111,smoke]", "", "")
+def test_baseline_list_skips_blank_lines(tmp_path):
+    # fixed: a blank line added an empty test to an unnamed class
+    path = tmp_path / "baseline.list"
+    path.write_text(f"{SERVERS}.test_a[id-1]\n\n  \n{SERVERS}.test_b\n", encoding="utf-8")
+    tm = TestsManager()
+    tm.add_required(str(path))
+    assert list(tm.tests) == [SERVERS]
+    assert [case.test_name for case in tm.tests[SERVERS]] == ["test_a", "test_b"]
 
 
 def _add(tm, run, test, result, uuid="", options="", time=1.0, **kw):

@@ -85,6 +85,8 @@ markers = [
 filterwarnings = [
     # TestsManager is a production class whose name starts with "Test"
     "ignore:cannot collect test class 'TestsManager':pytest.PytestCollectionWarning",
+    # package code must not call its own deprecated wrappers (tests may, with deprecated_call)
+    "error::DeprecationWarning:tempest_parser",
 ]
 
 [tool.coverage.run]

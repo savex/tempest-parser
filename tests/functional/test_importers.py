@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import shutil
 from datetime import UTC, datetime
@@ -274,11 +275,35 @@ def test_subunit_run_name_and_date(subunit_file):
 
 
 @pytest.mark.parametrize("status, expected", [
-    ("success", "OK"), ("failure", "FAIL"), ("error", "ERROR"), ("skip", "SKIP"),
-    ("xfail", "X_FAIL"), ("uxsuccess", "X_OK"),
+    ("success", "OK"), ("SUCCESS", "OK"), ("fail", "FAIL"), ("skip", "SKIP"),
+    ("xfail", "X_FAIL"), ("usuccess", "X_OK"),
+    # an unknown word is kept upper-cased instead of raising KeyError
+    ("inprogress", "INPROGRESS"),
 ])
-def test_subunit_status_map(status, expected):
-    assert importers.TParserResult._parse_status(status) == expected
+def test_json_statuses(tmp_path, status, expected):
+    path = tmp_path / "run.json"
+    path.write_text(json.dumps({
+        "verifications": {"v1": {}},
+        "tests": {f"{SERVERS}.test_a[id-1]": {
+            "by_verification": {"v1": {"status": status, "duration": "1.5"}}}},
+    }), encoding="utf-8")
+    tm = _import(JSONImporter, str(path))
+    assert _results(tm, str(path))[(SERVERS, "test_a")].result == expected
+
+
+def test_xml_ignores_other_testcase_elements(tmp_path):
+    # fixed: an element other than a status (properties, ...) raised KeyError
+    path = tmp_path / "props.xml"
+    path.write_text(
+        f'<testsuite><testcase classname="{SERVERS}" name="test_a" time="1.5">'
+        '<properties><property name="k" value="v"/></properties></testcase>'
+        f'<testcase classname="{SERVERS}" name="test_b" time="1.5">'
+        '<properties/><failure message="m">boom</failure></testcase></testsuite>',
+        encoding="utf-8")
+    tm = _import(XMLImporter, str(path))
+    results = _results(tm, str(path))
+    assert results[(SERVERS, "test_a")].result == "OK"
+    assert results[(SERVERS, "test_b")].result == "FAIL"
 
 
 def _trending(tmp_path, required=None):

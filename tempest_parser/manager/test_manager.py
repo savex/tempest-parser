@@ -1,12 +1,13 @@
 import logging
 import os
-import re
+import warnings
 from collections.abc import Iterable, KeysView
 from dataclasses import dataclass, field
 from datetime import datetime
 
 from tempest_parser.const import REQUIRED_RUN, Status
 from tempest_parser.manager.models import Case, Execution, Result, Summary, file_date
+from tempest_parser.manager.names import parse_test_id
 
 log = logging.getLogger(__name__)
 
@@ -29,14 +30,6 @@ class _ClassIndex:
 # (class, test name, uuid, options, tags)
 SplitName = tuple[str, str, str, str, list[str]]
 
-# a test id: "setUpClass (class)", or an optional unittest2 prefix of three parts, then
-# class.test_name[tags](options) where the class is in a tempest, cvp_checks or tempest plugin
-# package; the test name is the last dotted part before the first "[".
-_TEST_ID_RE = re.compile(
-    r"^(?:(?:setUpClass|tearDownClass)\s*\((?P<setup>[^)]*)\)"
-    r"|(?:unittest2(?:\.[^.]+){2}\.)?"
-    r"(?P<cls>(?:(?:tempest|cvp_checks)[^.\[]*|[^.\[]*_tempest_(?:plugin|tests))(?:\.[^.\[]+)*)"
-    r"\.(?P<test>(?P<name>[^.\[]+)(?:\[(?P<tags>[^\]]*)\](?P<options>.*))?))$")
 
 
 class TestsManager:
@@ -66,42 +59,38 @@ class TestsManager:
                                 use_raw_names: bool = False) -> dict[str, list[Case]]:
         _tests: dict[str, list[Case]] = {}
 
-        # load all tests file
         with open(resource_file, encoding="utf-8") as tests_file:
             for line in tests_file:
-                _class_name, _test_name, _uuid, _test_options, _tags = \
-                    self.split_test_name(
-                        line.replace("\n", ""),
-                        raw_names=use_raw_names
-                    )
-
-                _test_item = Case(_test_name, _uuid, _test_options, _tags)
-                _test_item.results[REQUIRED_RUN] = Result(Status.REQUIRED, 0.0)
-                _tests.setdefault(_class_name, []).append(_test_item)
+                if not line.strip():
+                    continue
+                test_id = parse_test_id(line.strip(), raw=use_raw_names)
+                if test_id is None or test_id.setup:
+                    # kept as before: an unknown id is an empty test of an unnamed class
+                    class_name = test_id.cls if test_id else ""
+                    case = Case("")
+                else:
+                    class_name = test_id.cls
+                    case = Case(test_id.name, test_id.uuid, test_id.options, list(test_id.tags))
+                case.results[REQUIRED_RUN] = Result(Status.REQUIRED, 0.0)
+                _tests.setdefault(class_name, []).append(case)
         return _tests
 
     @staticmethod
     def split_test_name(full_test_name: str, raw_names: bool = False) -> SplitName:
-        """(class, test name, uuid, options, tags) of a test id:
-        "package.module.Class.test_name[id-x,tag](options)", "setUpClass (class)" or a unittest2
-        failure id ("unittest2.a.b." then a test id). Only tempest, cvp_checks and tempest
-        plugin packages are known; anything else gives empty parts. With `raw_names` the test
-        name keeps its brackets and options, and no uuid, options or tags are split off."""
-        match = _TEST_ID_RE.match(full_test_name)
-        if match is None:
+        """(class, test name, uuid, options, tags) of a test id; empty parts when it isn't one.
+
+        Deprecated since 3.1.0, removed in 4.0.0: use
+        `tempest_parser.manager.names.parse_test_id`, which returns a `TestId`.
+        """
+        warnings.warn("TestsManager.split_test_name is deprecated and goes in 4.0.0; use "
+                      "tempest_parser.manager.names.parse_test_id", DeprecationWarning,
+                      stacklevel=2)
+        test_id = parse_test_id(full_test_name, raw=raw_names)
+        if test_id is None:
             return "", "", "", "", []
-        if match.group("setup") is not None:
-            return match.group("setup"), "", "", "", []
-        if raw_names:
-            return match.group("cls"), match.group("test"), "", "", []
-        uuid = ""
-        tags = []
-        for tag in (match.group("tags") or "").split(","):
-            if tag.startswith("id-"):
-                uuid = tag
-            elif tag:
-                tags.append(tag)
-        return match.group("cls"), match.group("name"), uuid, match.group("options") or "", tags
+        if test_id.setup:
+            return test_id.cls, "", "", "", []
+        return test_id.cls, test_id.name, test_id.uuid, test_id.options, list(test_id.tags)
 
     def _class_index(self, class_name: str) -> _ClassIndex | None:
         """Lookup indexes for one class's tests, or None if the class is unknown.

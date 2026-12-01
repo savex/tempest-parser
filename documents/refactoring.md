@@ -3,7 +3,7 @@
 Make the package easier to change: shorter functions, one place for each rule (statuses, test ids,
 counts, package files), and one HTML layout as the default.
 
-Status: **not started**. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **step 1 done** (items 27 and 28); next: step 2 (items 26 and 29). Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -43,7 +43,7 @@ pytest, plain).
 - Done when: `parse` is under 40 lines; each failure kind has a functional test of `_failure` on its
   own; XML imports of `tests/data` give the same results as before.
 
-### 27. One status table
+### 27. One status table — done
 
 Input words are mapped to `Status` in four places: `_error_status_map` (XML), `_rally_status_map`
 (JSON and CSV), `TParserResult._parse_status` (subunit) and `_STATUS` in the log parser.
@@ -56,7 +56,7 @@ Input words are mapped to `Status` in four places: `_error_status_map` (XML), `_
   upper-cased. Say so in the changelog.
 - Done when: the four tables are gone; a parametrized test covers each word.
 
-### 28. One test-id parser
+### 28. One test-id parser — done
 
 `split_test_id` (log parser) and `TestsManager.split_test_name` do the same job with two regexes.
 

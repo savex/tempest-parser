@@ -14,6 +14,7 @@ from testtools import StreamToExtendedDecorator
 
 from tempest_parser.const import REQUIRED_RUN, Status
 from tempest_parser.manager.models import file_date, parse_seconds
+from tempest_parser.manager.names import TestId, parse_test_id
 from tempest_parser.manager.test_manager import TestsManager
 
 log = logging.getLogger(__name__)
@@ -108,12 +109,8 @@ class ImporterBase:
 """
 
 
-_error_status_map = {
-    'skipped': Status.SKIP,
-    'failure': Status.FAIL,
-    'error': Status.ERROR,
-    'system-err': Status.ERROR
-}
+# jUnit XML elements of a testcase that set its status; others (properties, ...) are ignored
+_XML_STATUS_TAGS = {"skipped", "failure", "error", "system-err"}
 
 
 # --xml-time-unit: divisor from the file's time attributes to seconds
@@ -169,9 +166,11 @@ class XMLImporter(ImporterBase):
             while len(status) > 0:
                 # last encountered node will be the status
                 _s = status.pop()
-                _status = _error_status_map[_s.tag]
+                if _s.tag not in _XML_STATUS_TAGS:
+                    continue
+                _status = Status.parse(_s.tag)
                 _reason = f"{_s.tag}:\n{_s.text}\n{_reason}"
-            return _status, _reason, _sysout
+            return _status or Status.OK, _reason, _sysout
 
     def _is_k8s_error(self, reason: str) -> bool:
         _e1 = reason.count('errors.errorString')
@@ -240,10 +239,9 @@ class XMLImporter(ImporterBase):
                     _uuid = ''
                     _tags: list[str] = []
                 else:
-                    _, _test_name, _uuid, _options, _tags = \
-                        self.tm.split_test_name(
-                            _class_name + "." + _test_name
-                        )
+                    test_id = parse_test_id(f"{_class_name}.{_test_name}") or TestId("")
+                    _test_name, _uuid, _options = test_id.name, test_id.uuid, test_id.options
+                    _tags = list(test_id.tags)
                 _duration = self._parse_duration(_test_node.attrib.get('time', '0'))
 
                 _status, _reason, _sysout = self._parse_status(
@@ -323,21 +321,7 @@ class XMLImporter(ImporterBase):
             self.add_execution(_execution_name, _execution_date)
 
 
-# Rally and xunit CSV statuses
-_rally_status_map = {
-    'success': Status.OK,
-    'fail': Status.FAIL,
-    'skip': Status.SKIP,
-    'xfail': Status.X_FAIL,
-    'usuccess': Status.X_OK
-}
-
-
 class JSONImporter(ImporterBase):
-    @staticmethod
-    def _parse_status(status: str) -> str:
-        return _rally_status_map[status]
-
     def parse(self) -> None:
         data = json.load(self.source)
 
@@ -349,10 +333,11 @@ class JSONImporter(ImporterBase):
 
         # iterate through test cases and add up results
         for _test_name, _test_value in data['tests'].items():
-            _class_name, _test_name, _uuid, _options, _tags = \
-                self.tm.split_test_name(_test_name)
+            test_id = parse_test_id(_test_name) or TestId("")
+            _class_name, _test_name = test_id.cls, test_id.name
+            _uuid, _options, _tags = test_id.uuid, test_id.options, list(test_id.tags)
             _test_value_results = _test_value['by_verification'][verification]
-            _status = self._parse_status(_test_value_results['status'])
+            _status = Status.parse(_test_value_results['status'])
             _duration = parse_seconds(_test_value_results['duration'])
             _message = _test_value_results.get('details', '')
             _trace = _test_value_results.get('traceback', '')
@@ -393,10 +378,6 @@ class CSVImporter(ImporterBase):
             if row[0].startswith("tempest."):
                 self.subtype = CSV_XUNIT
                 break
-
-    @staticmethod
-    def _parse_status(status: str) -> str:
-        return _rally_status_map[status]
 
     def parse(self) -> None:
         if self.subtype == CSV_OWN:
@@ -467,7 +448,7 @@ class CSVImporter(ImporterBase):
                 self.tm.add_result_for_test(
                     REQUIRED_RUN, _class_name, _test_name, '', _options, Status.REQUIRED, 0.0)
             for name, _date, column, details in runs:
-                _status = row[column] if column < len(row) else ''
+                _status = Status.parse(row[column]) if column < len(row) else ''
                 if not _status or _status in self.status_filters:
                     continue
                 _message = row[details] if details is not None and details < len(row) else ''
@@ -490,7 +471,7 @@ class CSVImporter(ImporterBase):
             _splitted_test_name = row[0].rsplit('.', 1)
             _class_name = _splitted_test_name[0]
             _test_name = _splitted_test_name[1]
-            _status = self._parse_status(row[1])
+            _status = Status.parse(row[1])
             _message = row[2]
             if _status in self.status_filters:
                 continue
@@ -512,17 +493,6 @@ class CSVImporter(ImporterBase):
 
 # subunit has no type information, so its result class is Any to mypy
 class TParserResult(TestByTestResult):  # type: ignore[misc]
-    @staticmethod
-    def _parse_status(status: str) -> str:
-        return {
-            'success': Status.OK,
-            'failure': Status.FAIL,
-            'error': Status.ERROR,
-            'skip': Status.SKIP,
-            'xfail': Status.X_FAIL,
-            'uxsuccess': Status.X_OK
-        }[status]
-
     def __init__(self, name: str, tm: TestsManager,
                  status_filters: Iterable[str] | None = None) -> None:
         super().__init__(self._on_test)
@@ -538,13 +508,12 @@ class TParserResult(TestByTestResult):  # type: ignore[misc]
         _uuid = ""
         _test_options = ""
         _id = test.id()
-        if _id.startswith("setUpClass"):
-            _class_name, _, _, _, _ = self.tm.split_test_name(_id)
-        else:
-            _class_name, _test_name, _uuid, _test_options, _tags = \
-                self.tm.split_test_name(_id)
+        test_id = parse_test_id(_id) or TestId("")
+        _class_name = test_id.cls
+        if not _id.startswith("setUpClass"):
+            _test_name, _uuid, _test_options = test_id.name, test_id.uuid, test_id.options
 
-        _status = self._parse_status(status)
+        _status = Status.parse(status)
 
         _message = ''
         _tb = ''

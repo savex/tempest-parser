@@ -18,6 +18,26 @@ class Status(StrEnum):
     REQUIRED = "R"      # listed in the baseline test list (the "required" run)
     ADDED = "A"         # not in the baseline test list (CSV reports)
 
+    @classmethod
+    def parse(cls, text: str) -> str:
+        """The status for a result word from any input format, ignoring case and spaces
+        ("success" -> OK, "failure" -> FAIL, "uxsuccess" -> X_OK, ...). An unknown word is kept,
+        upper-cased."""
+        word = text.strip()
+        return _STATUS_WORDS.get(word.lower(), word.upper())
+
+
+# result words of the input formats: subunit, stestr logs, Rally JSON, xunit CSV, jUnit XML
+# element names and the statuses themselves
+_STATUS_WORDS: dict[str, Status] = {
+    "ok": Status.OK, "success": Status.OK,
+    "fail": Status.FAIL, "failed": Status.FAIL, "failure": Status.FAIL,
+    "error": Status.ERROR, "system-err": Status.ERROR,
+    "skip": Status.SKIP, "skipped": Status.SKIP,
+    "xfail": Status.X_FAIL, "x_fail": Status.X_FAIL,
+    "uxsuccess": Status.X_OK, "usuccess": Status.X_OK, "x_ok": Status.X_OK,
+}
+
 
 class Column(Enum):
     """Summary columns of the HTML reports; the value is the label."""

@@ -8,9 +8,10 @@ changes in `changelog.md`.
 ## Layout
 
 - `tempest_parser/tparser.py`: CLI. `manager/importers.py`: XML, JSON, CSV and subunit importers.
-  `parser/tempest_log_parser.py`: `.log` parser. `manager/test_manager.py`: the shared results
-  (`TestsManager`), made of the dataclasses in `manager/models.py` (times in seconds, UTC dates).
-  `const.py`: `Status`, `Column` and `InputFormat` enums. `reports/`: HTML (Jinja2 templates in
+  `parser/tempest_log_parser.py`: `.log` parser. `manager/names.py`: test ids (`parse_test_id`,
+  `TestId`); `const.Status.parse`: result words of every format. `manager/test_manager.py`: the
+  shared results (`TestsManager`), made of the dataclasses in `manager/models.py` (times in
+  seconds, UTC dates). `const.py`: `Status`, `Column` and `InputFormat` enums. `reports/`: HTML (Jinja2 templates in
   `templates/`), CSV reports and the JSON summary; they take the `TestsManager`.
 - Package data: `etc/tempest-parser.conf`, `res/*.list` (baseline test lists), `templates/*.html`.
 - `tests/smoke`, `tests/functional`, `tests/integration`; sample inputs in `tests/data`

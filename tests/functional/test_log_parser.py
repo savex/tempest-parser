@@ -2,10 +2,23 @@ import os
 import shutil
 from datetime import UTC, datetime
 
+import pytest
+
 from tempest_parser.manager.test_manager import TestsManager
-from tempest_parser.parser.tempest_log_parser import TempestLogParser
+from tempest_parser.parser.tempest_log_parser import TempestLogParser, split_test_id
 
 from ..conftest import DATA_DIR, PORTS, SERVERS
+
+
+@pytest.mark.parametrize("text, expected", [
+    (SERVERS + ".test_a[id-1,smoke](ipv6)", (SERVERS, "test_a", "id-1", "(ipv6)")),
+    ("other.module.Class.test_x", ("other.module.Class", "test_x", "", "")),
+    ("setUpClass (" + SERVERS + ")", ("setUpClass", SERVERS, "", "")),
+    ("Totals", None),
+])
+def test_split_test_id_deprecated(text, expected):
+    with pytest.deprecated_call(match="parse_test_id"):
+        assert split_test_id(text) == expected
 
 
 def _parse(path):
