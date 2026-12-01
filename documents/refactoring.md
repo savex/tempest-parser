@@ -2,8 +2,9 @@
 
 Make the package easier to change: shorter functions, one place for each rule (statuses, test ids,
 counts, package files), and one HTML layout as the default.
+Then make the unique errors report better for triage (items 36–47).
 
-Status: **all steps done** (items 26–35; 3.1.0 released); next: release 4.0.0. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–5 done** (items 26–35; 3.1.0 released); next: steps 6–9 (errors report items 36–47), then release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -16,7 +17,7 @@ Status: **all steps done** (items 26–35; 3.1.0 released); next: release 4.0.0.
 - Example reports in `examples/` must come out the same unless the item changes report output; then
   regenerate them (commands in `examples/README.md`).
 - Public names used by other code (`TestsManager` methods, importer classes, report classes) keep
-  working in 3.1.0 as wrappers that emit a `DeprecationWarning`; 4.0.0 removes them (see Decisions).
+  working in 3.1.0 as wrappers that emit a `DeprecationWarning`; 3.5.0 removes them (see Decisions).
 
 ## Order
 
@@ -26,7 +27,15 @@ Status: **all steps done** (items 26–35; 3.1.0 released); next: release 4.0.0.
 | 2 | 26, 29 | The two largest functions |
 | 3 | 30, 31 | Report code, independent of steps 1–2 |
 | 4 | 33, 34, 35 | CLI and configuration; then release **3.1.0** |
-| 5 | 32, removals | Drops the deprecated interfaces and changes the default output: release **4.0.0** |
+| 5 | 32, removals | Drops the deprecated interfaces and changes the default output (done, unreleased) |
+| 6 | 36, 37, 38, 39 | Errors report fixes, small and independent |
+| 7 | 40, 41, 43 | Grouping and traces, which change most of the report |
+| 8 | 44, 45 | Triage across runs and known issues: new options |
+| 9 | 42, 46, 47 | Extra views and outputs, in any order; then release **3.5.0** with steps 5–9 |
+
+Steps 5–9 ship together as **3.5.0** (decided after 3.1.0; the plan first had 3.5.0 for step 5 and 4.x
+releases for the errors report). Nothing is released between 3.1.0 and 3.5.0, so `master` stays
+releasable only once step 9 is done.
 
 ## J. Importers and the data model
 
@@ -62,7 +71,7 @@ Input words are mapped to `Status` in four places: `_error_status_map` (XML), `_
 
 - New module `manager/names.py` with a frozen `TestId` dataclass (class, name, uuid, options, tags)
   and one `parse_test_id(text, raw=False) -> TestId | None`.
-- `split_test_name` and `split_test_id` become deprecated wrappers in 3.1.0 and go in 4.0.0.
+- `split_test_name` and `split_test_id` become deprecated wrappers in 3.1.0 and go in 3.5.0.
 - Done when: both old functions give the same results as before on the baseline lists and
   `tests/data` (comparison script as in item 25); the log parser and importers use `TestId`.
 
@@ -74,7 +83,7 @@ and the lookup are repeated in `add_fail_data_for_test`.
 - Both methods take a `TestId` (item 28); the switches move into one private
   `_find(test_id, short=False, bare=False) -> tuple[str, int]` (full class name, index or -1).
 - The setUpClass / tearDownClass case gets its own method, `_add_setup_result`.
-- The old signatures stay as deprecated wrappers in 3.1.0 and go in 4.0.0.
+- The old signatures stay as deprecated wrappers in 3.1.0 and go in 3.5.0.
 - Done when: neither method repeats the other's code; the randomized lookup test
   (`test_lookup_index_matches_linear_scan`) still passes.
 
@@ -103,7 +112,7 @@ extra lines while building template data.
 
 ### 32. Grid is the default HTML layout; table is the fallback — done
 
-Decided: `grid` becomes the default in **4.0.0**; `table` stays as a fallback for old browsers and
+Decided: `grid` becomes the default in **3.5.0**; `table` stays as a fallback for old browsers and
 for people who prefer it.
 
 - `--html-layout` default changes from `table` to `grid`. `--html-layout table` gives the current
@@ -132,7 +141,7 @@ for people who prefer it.
 - The parameters threaded through `do_parse_file` and `make_importer` (format, force single, status
   filters, run name, run date, XML time unit) become one frozen `ImportOptions` dataclass; importers
   take it instead of keyword arguments.
-- The old keyword arguments stay as a deprecated path in 3.1.0 and go in 4.0.0.
+- The old keyword arguments stay as a deprecated path in 3.1.0 and go in 3.5.0.
 - Done when: adding an option touches the parser, `ImportOptions` and the importer that uses it only.
 
 ### 34. Package files through `importlib.resources` — done
@@ -148,18 +157,119 @@ for people who prefer it.
 
 - `ParserConfigFile` reads booleans with `configparser.getboolean`; values it doesn't know (`yeah`,
   `yup`, `certainly`, `uh-huh`, `t`, `y`) stay accepted in 3.1.0 with a logged warning, and go in
-  4.0.0.
+  3.5.0.
 - The settings become a frozen dataclass loaded once (`load_config(path) -> Config`); item 32 adds
-  `default_html_layout` to it in 4.0.0.
+  `default_html_layout` to it in 3.5.0.
 - `utils/` (one module) merges into the package root as `config.py`.
 - Done when: config tests cover defaults, a custom file and bad values.
+
+## M. Errors report
+
+Items 36–47 make the unique errors report (`-e`) more useful for triage. They change report output,
+so each one regenerates the examples. The grouping lives in `reports/errors.py` (item 30); both
+layouts read the same `ErrorGroups`.
+
+### 36. ERROR results in the report
+
+`group_by_message` keeps only `FAIL` and `SKIP`, so `ERROR` results (setUpClass failures and the
+like) never show, though they often cause other failures.
+
+- Add an `errors` kind to `ErrorGroups` and an **Errors** section between fails and skips, in both
+  layouts, with its count in the section links.
+- Done when: a functional test groups an `ERROR` result; the examples show the section (empty when
+  the run has none).
+
+### 37. Same fields in both layouts
+
+The table layout shows neither the test options nor the time; neither layout shows the uuid. The
+titles differ ("Tempest Presorted Errors Report", "Errors report").
+
+- Each test shows class, name, options, uuid and time in both layouts; one title, "Errors report".
+- Done when: a test renders both layouts from one manager and finds the same fields in each.
+
+### 38. Skip wording and readable trace lines
+
+- A skip without a reason is grouped under "No reason given", not "Fail message can't be extracted".
+- `trace_additional` keeps its lines (a tuple) instead of joining them with ", "; the templates show
+  one line each.
+- Done when: `split_message` tests cover both; the examples show the new wording.
+
+### 39. Largest groups first
+
+- Groups are sorted by test count (descending), then by message, instead of first-seen order.
+- Done when: a functional test checks the order.
+
+### 40. Group messages that differ only in names, ids and numbers
+
+A server name, uuid, IP address or timeout in a message splits one cause into many groups.
+
+- A grouping key made from the message with uuids, hex ids, IP addresses, numbers and quoted names
+  replaced by placeholders (`<uuid>`, `<ip>`, `<N>`, `'<name>'`); the group shows the key and one real
+  message as its example. One table of patterns in `reports/errors.py`.
+- Done when: a parametrized test covers each pattern; two messages that differ only in a uuid share
+  a group; a message without variable parts keeps its text.
+
+### 41. The exception line as the main message
+
+Messages like `Details: {u'message': u'...'}` are a printed Python dict.
+
+- When the trace ends with an exception line (`Name: text`), that line is the main message and the
+  `Details:` text the second line; otherwise as now.
+- Done when: `split_message` tests cover a trace with and without an exception line.
+
+### 42. Group by exception type or service (optional view)
+
+- A switch in the grid layout (and a heading level in the table layout) that groups the message
+  groups under their exception type (`TimeoutException`, `NotFound`) or their service (the package
+  part of the class: compute, network, identity).
+- Done when: the grouping has functional tests; the switch works without reloading the page.
+
+### 43. Folded traces and group links
+
+- Each test gets its trace folded in a `<details>` element, as the trending report's `-d` notes.
+- Each group gets an anchor made from its key (`#fail-<short hash>`), so a group can be linked.
+- Done when: a test finds the trace and a stable anchor; anchors don't change between runs of the
+  same input.
+
+### 44. Several runs: new, recurring and fixed
+
+`-e` takes a single file only.
+
+- `-e` accepts a folder (or several runs): each group shows the runs it appeared in, and each
+  failure of the last run is marked **new** (not in the run before), **recurring** or, for failures
+  of the run before that passed now, **fixed** (a section of its own).
+- Done when: functional tests cover the three marks on `tests/data/trending`; the smoke test runs `-e`
+  on the folder.
+
+### 45. Known issues file
+
+- `--known-issues FILE` (and a config key): lines of `pattern<TAB>link`; groups whose key or message
+  matches show the link and a **known** mark, others stand out as unknown.
+- `--fail-on-unknown`: exit code 3 only when a failure matches no known issue.
+- Done when: tests cover matching, the marks, the exit code and a bad pattern (an error naming the
+  line).
+
+### 46. Re-run lists
+
+- Each group has a button that copies its test ids, and a link that downloads them as a text file
+  for `stestr run --load-list` (made in the page from the ids, no server).
+- Done when: the ids in the page are those of the group; the grid layout's script handles both.
+
+### 47. Errors JSON and a run summary
+
+- `--errors-json FILE`: the groups with their key, example message, kind, marks and tests, for bug
+  trackers and CI dashboards. Documented in `documents/specs.md` section 6.
+- The report starts with the run's pass, fail, error and skip counts (from `TestsManager.summarize`)
+  and the share of failures covered by the three largest groups.
+- Done when: a JSON test checks the structure; the examples show the summary.
 
 ## Decisions
 
 - **JSON summary counts (item 31):** yes, `na` and `added` are added.
 - **Layout environment variable (item 32):** yes, `TPARSER_HTML_LAYOUT`, between the option and the
   config key.
-- **Old interfaces: 3.1.0 warns, 4.0.0 drops.** 3.1.0 ships items 26–31 and 33–35. The interfaces
+- **Old interfaces: 3.1.0 warns, 3.5.0 drops** (first planned for 4.0.0). 3.1.0 ships items
+  26–31 and 33–35. The interfaces
   they replace keep working as thin wrappers that emit a `DeprecationWarning` naming the
   replacement:
   - `TestsManager.split_test_name` and the log parser's `split_test_id` (item 28);
@@ -169,5 +279,5 @@ for people who prefer it.
     since a config file is not code).
 
   Each wrapper has a test that it still works and warns. The changelog lists them under
-  **Deprecated**. 4.0.0 removes them all (**Removed**) and makes grid the default (item 32); its
+  **Deprecated**. 3.5.0 removes them all (**Removed**) and makes grid the default (item 32); its
   changelog section starts with a short upgrade note.

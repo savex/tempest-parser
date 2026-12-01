@@ -11,17 +11,21 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
-**Upgrading to 4.0.0.** HTML reports are now made in the grid layout unless you ask for tables: add
-`--html-layout table`, set `TPARSER_HTML_LAYOUT=table`, or put `default_html_layout=table` in your config
-file to keep the old look. Code that imports tempest-parser must use the interfaces 3.1.0 introduced (run
-it once under 3.1.0 with `-W error::DeprecationWarning` to find the old calls). Config booleans other than
-`true`/`false`, `yes`/`no`, `on`/`off`, `1`/`0` are now errors.
+**Upgrading to 3.5.0.** The removals 3.1.0 announced for 4.0.0 come in 3.5.0, together with the grid
+layout as the default and the errors report work (plan items 36–47). HTML reports are now made in the
+grid layout unless you ask for tables: add `--html-layout table`, set `TPARSER_HTML_LAYOUT=table`, or
+put `default_html_layout=table` in your config file to keep the old look. Code that imports
+tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0 with
+`-W error::DeprecationWarning` to find the old calls). Config booleans other than `true`/`false`,
+`yes`/`no`, `on`/`off`, `1`/`0` are now errors.
 
 ### Added
 - `TPARSER_HTML_LAYOUT` environment variable and `default_html_layout` config key (`grid` or `table`):
   the HTML layout when `--html-layout` isn't given. Precedence: option, variable, config, `grid`; an
   unknown value is an error naming where it came from (plan item 32).
 - Grid reports end with a line pointing old browsers to `--html-layout table`.
+- `documents/refactoring.md`: items 36–47 (section M) plan improvements to the unique errors report;
+  they ship with the grid default and the removals as 3.5.0 (instead of 4.0.0 and 4.x).
 
 ### Changed
 - `--html-layout` defaults to `grid`, the layout with sticky headers, a light / dark switch and

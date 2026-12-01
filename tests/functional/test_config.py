@@ -54,7 +54,7 @@ def test_missing_file(tmp_path):
 
 @pytest.mark.parametrize("value", ["yeah", "t", "y", "uh-huh", "maybe", ""])
 def test_bad_boolean_is_an_error(tmp_path, value):
-    # removed in 4.0.0: the true words configparser doesn't know (yeah, t, y, ...)
+    # removed in 3.5.0: the true words configparser doesn't know (yeah, t, y, ...)
     path = _conf(tmp_path, f"[ParserConfig]\ndefault_detailed={value}\n")
     with pytest.raises(ConfigError, match=f"default_detailed={value} is not a boolean"):
         load_config(path)

@@ -141,7 +141,7 @@ The baseline run is the execution named `required` (`const.REQUIRED_RUN`). Repor
 
 ## 6. Reports
 
-HTML reports come in two layouts: `grid` (the default since 4.0.0) and `table`, for browsers without the
+HTML reports come in two layouts: `grid` (the default since 3.5.0) and `table`, for browsers without the
 CSS the grid layout needs or for people who prefer tables. Both take their colours from
 `templates/_colors.html`, one table of light and dark values, and show the same legend. The grid layout
 uses `light-dark()` and a theme switch; the table layout uses the light values with a

@@ -40,7 +40,7 @@ def test_make_importer_passes_options():
 
 
 def test_old_keyword_arguments_gone():
-    # removed in 4.0.0: importers take ImportOptions only
+    # removed in 3.5.0: importers take ImportOptions only
     with pytest.raises(TypeError):
         XMLImporter(TestsManager(), io.StringIO(), run_name="x")
     with pytest.raises(TypeError):
