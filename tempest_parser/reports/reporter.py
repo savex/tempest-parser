@@ -8,7 +8,14 @@ from markupsafe import Markup, escape
 from tempest_parser.const import REQUIRED_RUN, Column, Status
 from tempest_parser.manager.models import Case, Result, format_seconds
 from tempest_parser.manager.test_manager import TestsManager
-from tempest_parser.reports.errors import group_by_message, mark_known
+from tempest_parser.reports.errors import (
+    VIEWS,
+    ErrorGroup,
+    ErrorGroups,
+    categorize,
+    error_groups,
+    top_share,
+)
 from tempest_parser.reports.known_issues import KnownIssue
 from tempest_parser.resources import PACKAGE
 
@@ -189,22 +196,43 @@ class HTMLErrorsReport(_HTMLReport):
     known issues, fail and error groups are marked known (with the issue's link) or unknown."""
     tmpl = "tempest_errors_report.html"
 
-    def __init__(self, known_issues: tuple[KnownIssue, ...] | None = None) -> None:
+    def __init__(self, known_issues: tuple[KnownIssue, ...] | None = None,
+                 view: str = "message") -> None:
         super().__init__()
         # None: no known issues file, so no known / unknown marks
         self.known_issues = known_issues
+        if view not in VIEWS:
+            raise ValueError(f"Unknown view: {view}")
+        # the groups as they are ("message"), or under their exception type or service
+        self.view = view
 
     def _extend_data(self, data: Data, tests_manager: TestsManager) -> None:
         runs = [run.name for run in data["executions"] if run.name != REQUIRED_RUN]
-        groups = group_by_message(tests_manager, runs)
-        if self.known_issues is not None:
-            mark_known(groups, self.known_issues)
+        groups = error_groups(tests_manager, runs, self.known_issues)
         data["several_runs"] = len(runs) > 1
         data["known_issues"] = self.known_issues is not None
+        data["runs"] = [run for run in data["executions"] if run.name != REQUIRED_RUN]
         data["fails"] = groups.fails
         data["errors"] = groups.errors
         data["skips"] = groups.skips
         data["fixed"] = groups.fixed
+        data["top_covered"], data["top_total"] = top_share(groups)
+        data["view"] = self.view
+        data["views"] = views = self._views(groups)
+        # the same, as anchors, for the grid layout's view switch
+        data["view_anchors"] = {
+            css: {view: [(name, [group.anchor for group in members]) for name, members in by_view]
+                  for view, by_view in section.items()}
+            for css, section in views.items()}
+
+    @staticmethod
+    def _views(groups: ErrorGroups) -> dict[str, dict[str, list[tuple[str, list[ErrorGroup]]]]]:
+        """{section: {view: [(category, groups)]}} of the exception and service views."""
+        sections = {"fail": groups.fails, "error": groups.errors, "skip": groups.skips,
+                    "fixed": groups.fixed}
+        return {css: {view: categorize(section.values(), view)
+                      for view in VIEWS[1:]}
+                for css, section in sections.items()}
 
 
 class HTMLErrorsGridReport(HTMLErrorsReport):

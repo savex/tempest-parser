@@ -1,4 +1,5 @@
 {% from "_colors.html" import plain %}
+{% from "_errors.html" import run_summary with context %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -99,6 +100,10 @@
             padding-left: 10px;
         }
         p.none { color: var(--muted); }
+        ul.summary { margin: 0 0 4px; padding: 0; list-style: none; color: var(--muted); }
+        ul.summary .file { color: var(--fg); }
+        p.top-share { margin: 0 0 6px; color: var(--muted); }
+        h3.category { font-size: x-small; margin: 8px 0 4px; }
         .example {
             display: block;
             margin-top: 2px;
@@ -140,7 +145,18 @@
 
 {% macro kind(css, title, groups) %}
 <h2>{{ title }}: {{ groups | length }}</h2>
-{% for group in groups.values() %}
+{% if view != "message" and groups %}
+{% for category, members in views[css][view] %}
+<h3 class="category">{{ category }}</h3>
+{{ group_list(css, members) }}
+{% endfor %}
+{% else %}
+{{ group_list(css, groups.values()) }}
+{% endif %}
+{% endmacro %}
+
+{% macro group_list(css, groups) %}
+{% for group in groups %}
 <details class="group {{ css }}" id="{{ group.anchor }}">
     <summary><span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}{{ marks(css, group) }}</span><span class="count" title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></summary>
     <table class="report">
@@ -167,6 +183,7 @@
 {% endmacro %}
 
 <h1>Errors report</h1>
+{{ run_summary() }}
 {{ kind("fail", "Unique fails", fails) }}
 {{ kind("error", "Unique errors", errors) }}
 {{ kind("skip", "Unique skips", skips) }}

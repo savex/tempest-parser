@@ -31,7 +31,8 @@ tparser -e examples/errors_report_trending_grid.html --known-issues examples/kno
   layout (the default).
 - `trending_report.html`: the same in the table layout (`--html-layout table`).
 - `trending_report_brief.html`: the table layout without messages and traces.
-- `errors_report_run_4_grid.html`: unique errors and skips of run 4 (grid layout).
+- `errors_report_run_4_grid.html`: unique errors and skips of run 4 (grid layout), under the run's
+  counts and the share of failures in the three largest groups.
 - `errors_report_run_4.html`: the same in the table layout.
 - `errors_report_trending_grid.html`: unique errors of all 4 runs: run 4's failures marked new or
   recurring, the failure fixed in run 4, and the groups marked known or unknown by

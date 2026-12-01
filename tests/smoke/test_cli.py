@@ -315,6 +315,23 @@ def test_known_issues_bad_lines(tmp_path, text, message):
     assert message in result.stdout
 
 
+def test_errors_json_and_view(tmp_path):
+    out, html = tmp_path / "errors.json", tmp_path / "errors.html"
+    result = tparser("--errors-json", out, "--errors-view", "exception", "--html-layout", "table",
+                     "-e", html, os.path.join(DATA_DIR, "trending"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert [run["file"] for run in data["runs"]] == [f"run_{i}.log" for i in range(1, 5)]
+    assert data["top3"] == {"covered": 5, "total": 7}
+    assert {group["kind"] for group in data["groups"]} == {"fail", "skip", "fixed"}
+    assert '<h3 class="category">NotFound</h3>' in html.read_text(encoding="utf-8")
+    # the JSON needs no HTML report
+    result = tparser("--errors-json", out, os.path.join(DATA_DIR, "tempest.xml"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(out.read_text(encoding="utf-8"))["groups"][0]["kind"] == "fail"
+    assert tparser("--errors-view", "nope", os.path.join(DATA_DIR, "tempest.xml")).returncode == 2
+
+
 def test_known_issues_missing_file(tmp_path):
     result = tparser("--known-issues", tmp_path / "none.txt", os.path.join(DATA_DIR, "tempest.xml"))
     assert result.returncode == 1

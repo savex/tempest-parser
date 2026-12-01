@@ -85,7 +85,19 @@
 }
 
 @layer layout {
-  .runs { margin: 0 0 8px; color: var(--muted); }
+  .summary { margin: 0 0 4px; padding: 0; list-style: none; color: var(--muted); & .file { color: var(--fg); } }
+  .top-share { margin: 0 0 8px; color: var(--muted); }
+  .category { margin: 0; padding: 4px 8px; font-size: 0.95em; border-inline: 1px solid var(--line);
+    border-block-end: 1px solid var(--line); background: color-mix(in oklab, var(--kind) 30%, var(--bg)); }
+  .rerun {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 8px;
+    border-block-start: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    font-size: 0.85em; color: var(--muted);
+    &[hidden] { display: none; }
+    & button { font: inherit; padding: 0 8px; cursor: pointer; color: var(--fg); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 999px; }
+    & a { color: inherit; }
+  }
   .kinds { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 8px; }
   .kind-link {
     display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
@@ -246,8 +258,14 @@
 </div>
 
 
-<p class="runs">
-run_1.log &middot; 23/11/2026 22:08 GMT; run_2.log &middot; 23/11/2026 22:08 GMT; run_3.log &middot; 23/11/2026 22:08 GMT; run_4.log &middot; 23/11/2026 22:08 GMT</p>
+<ul class="summary" aria-label="Runs">
+  <li><span class="file">run_1.log</span> &middot; 23/11/2026 22:08 GMT: 22 passed, 2 failed, 0 errors, 2 skipped</li>
+  <li><span class="file">run_2.log</span> &middot; 23/11/2026 22:08 GMT: 21 passed, 2 failed, 0 errors, 1 skipped</li>
+  <li><span class="file">run_3.log</span> &middot; 23/11/2026 22:08 GMT: 27 passed, 1 failed, 0 errors, 1 skipped</li>
+  <li><span class="file">run_4.log</span> &middot; 23/11/2026 22:08 GMT: 29 passed, 2 failed, 0 errors, 1 skipped</li>
+</ul>
+<p class="top-share">The 3 largest failure groups hold 5 of 7 failures (71%).</p>
+
 <nav class="kinds" aria-label="Sections">
   <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: 5</a>
   <a class="kind-link" href="#errors" style="--kind: var(--error)">Unique errors: 0</a>
@@ -259,17 +277,27 @@ run_1.log &middot; 23/11/2026 22:08 GMT; run_2.log &middot; 23/11/2026 22:08 GMT
   <input type="search" id="filter-text" placeholder="Filter by message or test name" aria-label="Filter by message or test name">
   <button type="button" id="expand-all">Expand all</button>
   <button type="button" id="collapse-all">Collapse all</button>
+  <label>Group by <select id="view">
+    <option value="message" selected>message</option>
+    <option value="exception">exception type</option>
+    <option value="service">service</option>
+  </select></label>
   <span id="filter-count" class="count" aria-live="polite"></span>
 </form>
 
 <section class="kind fail" id="fails">
   <h2>Unique fails: 5</h2>
-  <details class="group" id="fail-cd564384">
+  <details class="group" id="fail-cd564384" data-rerun="^tempest\.api\.network\.test_networks\.NetworksTestJSON\.test_create_delete_subnet_with_dhcp_enabled(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">Conflict: An object with that identifier already exists<span class="marks"><span class="mark unknown">unknown</span><span class="in-runs">run_2.log, run_4.log</span></span></span>
       <span class="count"><span title="Tests">2</span><a class="link" href="#fail-cd564384" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="fail-cd564384.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -293,12 +321,17 @@ Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sampl
       <div class="time">9.67s</div>
     </div>
   </details>
-  <details class="group" id="fail-c70c5372">
+  <details class="group" id="fail-c70c5372" data-rerun="^tempest\.api\.compute\.servers\.test_servers\.ServersTestJSON\.test_update_server_name_in_stop_state(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">TimeoutException: Request timed out<span class="marks"><span class="mark known">known: sample-bug-2</span><span class="in-runs">run_1.log, run_2.log</span></span></span>
       <span class="count"><span title="Tests">2</span><a class="link" href="#fail-c70c5372" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="fail-c70c5372.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -322,12 +355,17 @@ Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s</pre
       <div class="time">8.91s</div>
     </div>
   </details>
-  <details class="group" id="fail-e70c43b2">
+  <details class="group" id="fail-e70c43b2" data-rerun="^tempest\.api\.network\.test_networks\.NetworksTestJSON\.test_update_subnet_gw_dns_host_routes_dhcp(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">MismatchError: &#39;&lt;name&gt;&#39; != &#39;&lt;name&gt;&#39;<span class="example">MismatchError: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;</span><span class="marks"><span class="mark unknown">unknown</span><span class="in-runs">run_1.log</span></span></span>
       <span class="count"><span title="Tests">1</span><a class="link" href="#fail-e70c43b2" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="fail-e70c43b2.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -340,12 +378,17 @@ Details: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;</pre></details>      </div>
       <div class="time">2.98s</div>
     </div>
   </details>
-  <details class="group" id="fail-d6d4e79b">
+  <details class="group" id="fail-d6d4e79b" data-rerun="^tempest\.api\.compute\.admin\.test_quotas\.QuotasAdminTestJSON\.test_get_updated_quotas(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">MismatchError: &lt;N&gt; != &lt;N&gt;<span class="example">MismatchError: 5120 != 51200</span><span class="marks"><span class="mark unknown">unknown</span><span class="in-runs">run_3.log</span></span></span>
       <span class="count"><span title="Tests">1</span><a class="link" href="#fail-d6d4e79b" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="fail-d6d4e79b.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -358,12 +401,17 @@ Details: 5120 != 51200</pre></details>      </div>
       <div class="time">0.66s</div>
     </div>
   </details>
-  <details class="group" id="fail-cb04804f">
+  <details class="group" id="fail-cb04804f" data-rerun="^tempest\.api\.identity\.admin\.test_users\.UsersTestJSON\.test_delete_user(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">NotFound: Object not found<span class="marks"><span class="mark known">known: <a href="https://bugs.example.com/1">https://bugs.example.com/1</a></span><span class="in-runs">run_4.log</span></span></span>
       <span class="count"><span title="Tests">1</span><a class="link" href="#fail-cb04804f" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="fail-cb04804f.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -376,21 +424,29 @@ Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</pr
       <div class="time">3.93s</div>
     </div>
   </details>
+  <script type="application/json" class="views">{"exception": [["Conflict", ["fail-cd564384"]], ["MismatchError", ["fail-e70c43b2", "fail-d6d4e79b"]], ["TimeoutException", ["fail-c70c5372"]], ["NotFound", ["fail-cb04804f"]]], "service": [["compute", ["fail-c70c5372", "fail-d6d4e79b"]], ["network", ["fail-cd564384", "fail-e70c43b2"]], ["identity", ["fail-cb04804f"]]]}</script>
 </section>
 
 <section class="kind error" id="errors">
   <h2>Unique errors: 0</h2>
   <p class="none">None</p>
+  <script type="application/json" class="views">{"exception": [], "service": []}</script>
 </section>
 
 <section class="kind skip" id="skips">
   <h2>Unique skips: 1</h2>
-  <details class="group" id="skip-35e691fb">
+  <details class="group" id="skip-35e691fb" data-rerun="^tempest\.api\.compute\.servers\.test_servers\.ServersTestJSON\.test_create_server_with_ipv6_addr_only(\[.*\])?$
+^tempest\.api\.identity\.admin\.test_users\.UsersTestJSON\.test_list_users_with_roles_for_tenant(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">No reason given<span class="marks"><span class="in-runs">run_1.log, run_2.log, run_3.log, run_4.log</span></span></span>
       <span class="count"><span title="Tests">5</span><a class="link" href="#skip-35e691fb" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="skip-35e691fb.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -427,16 +483,22 @@ Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</pr
       <div class="time">0.00s</div>
     </div>
   </details>
+  <script type="application/json" class="views">{"exception": [["Other", ["skip-35e691fb"]]], "service": [["compute", ["skip-35e691fb"]]]}</script>
 </section>
 
 <section class="kind fixed" id="fixeds">
   <h2>Fixed: 1</h2>
-  <details class="group" id="fixed-d6d4e79b">
+  <details class="group" id="fixed-d6d4e79b" data-rerun="^tempest\.api\.compute\.admin\.test_quotas\.QuotasAdminTestJSON\.test_get_updated_quotas(\[.*\])?$">
     <summary>
       <span class="chevron"></span>
       <span class="message">MismatchError: &lt;N&gt; != &lt;N&gt;<span class="example">MismatchError: 5120 != 51200</span><span class="marks"><span class="in-runs">run_3.log</span></span></span>
       <span class="count"><span title="Tests">1</span><a class="link" href="#fixed-d6d4e79b" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="fixed-d6d4e79b.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
@@ -449,6 +511,7 @@ Details: 5120 != 51200</pre></details>      </div>
       <div class="time">0.66s</div>
     </div>
   </details>
+  <script type="application/json" class="views">{"exception": [["MismatchError", ["fixed-d6d4e79b"]]], "service": [["compute", ["fixed-d6d4e79b"]]]}</script>
 </section>
 
 
@@ -476,6 +539,15 @@ Details: 5120 != 51200</pre></details>      </div>
       if (words.length) { group.open = any; }
     });
     count.textContent = shown === total ? total + " tests" : shown + " of " + total + " tests";
+    // a category heading hides when none of its groups has a row left
+    document.querySelectorAll(".category").forEach(function (heading) {
+      var next = heading.nextElementSibling, any = false;
+      while (next && next.classList.contains("group")) {
+        if (next.querySelector(".row:not([hidden])")) { any = true; }
+        next = next.nextElementSibling;
+      }
+      heading.hidden = !any;
+    });
   }
 
   function openAll(open) {
@@ -489,12 +561,63 @@ Details: 5120 != 51200</pre></details>      </div>
     if (group && group.classList.contains("group")) { group.open = true; group.scrollIntoView(); }
   }
 
+  // the view: the groups as they are, or under a heading per exception type or service
+  // (the order comes from the report, in each section's "views" JSON)
+  var sections = document.querySelectorAll(".kind");
+  var original = [];
+  sections.forEach(function (section) {
+    original.push(Array.prototype.slice.call(section.querySelectorAll(":scope > .group")));
+  });
+  function showView(view) {
+    sections.forEach(function (section, i) {
+      section.querySelectorAll(":scope > .category").forEach(function (h) { h.remove(); });
+      var views = JSON.parse(section.querySelector(":scope > script.views").textContent);
+      var last = section.querySelector(":scope > script.views");
+      if (view === "message" || !views[view]) {
+        original[i].forEach(function (group) { section.insertBefore(group, last); });
+        return;
+      }
+      views[view].forEach(function (category) {
+        var heading = document.createElement("h3");
+        heading.className = "category";
+        heading.textContent = category[0];
+        section.insertBefore(heading, last);
+        category[1].forEach(function (id) { section.insertBefore(document.getElementById(id), last); });
+      });
+    });
+  }
+  var viewSelect = document.getElementById("view");
+  viewSelect.addEventListener("change", function () { showView(viewSelect.value); apply(); });
+
+  // re-run lists: each group's patterns, copied or downloaded as a text file
+  groups.forEach(function (group) {
+    var tools = group.querySelector(".rerun");
+    var list = group.dataset.rerun + "\n";
+    tools.querySelector(".copy-rerun").addEventListener("click", function (event) {
+      var button = event.currentTarget;
+      function done(text) { button.textContent = text; setTimeout(function () { button.textContent = "Copy re-run list"; }, 1500); }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(list).then(function () { done("Copied"); }, function () { done("Copy failed"); });
+      } else {
+        done("Copy failed");
+      }
+    });
+    tools.querySelector(".download-rerun").addEventListener("click", function (event) {
+      var link = event.currentTarget;
+      if (link.href.indexOf("blob:") !== 0) {
+        link.href = URL.createObjectURL(new Blob([list], {type: "text/plain"}));
+      }
+    });
+    tools.hidden = false;
+  });
+
   text.addEventListener("input", apply);
   window.addEventListener("hashchange", openTarget);
   document.getElementById("expand-all").addEventListener("click", function () { openAll(true); });
   document.getElementById("collapse-all").addEventListener("click", function () { openAll(false); });
   document.getElementById("filters").hidden = false;
   apply();
+  if (viewSelect.value !== "message") { showView(viewSelect.value); apply(); }
   openTarget();
 }());
 </script>

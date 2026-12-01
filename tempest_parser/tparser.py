@@ -22,7 +22,8 @@ from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports import reporter
 from tempest_parser.reports.csv_reporter import CSVReporter
-from tempest_parser.reports.errors import group_by_message, mark_known
+from tempest_parser.reports.errors import VIEWS, group_by_message, mark_known
+from tempest_parser.reports.errors_json import ErrorsJSONReporter
 from tempest_parser.reports.json_reporter import JSONReporter, failing_results
 from tempest_parser.reports.known_issues import KnownIssue, KnownIssuesError, load_known_issues
 
@@ -231,6 +232,13 @@ def build_parser() -> MyParser:
         help="Write the HTML unique errors report. With several runs (a folder), the last run's "
              "failures are marked new or recurring and the fixed ones get a section")
     parser.add_argument(
+        "--errors-view", choices=VIEWS,
+        help="How the errors report first shows its groups: by message (the default), or under "
+             "their exception type or service; the grid layout can switch between them")
+    parser.add_argument(
+        "--errors-json", metavar="FILE",
+        help="Write the errors report's groups as JSON (key, example, kind, marks, tests)")
+    parser.add_argument(
         "--known-issues", metavar="FILE",
         help="Known issues for the errors report: lines of 'pattern<TAB>link', the pattern a "
              "regular expression searched in each failure group's message. Default: the "
@@ -313,7 +321,7 @@ def write_reports(args: argparse.Namespace, tests_manager: TestsManager,
             tests_manager, detailed=detailed)
     if args.html_errors_filename:
         log.info("Generating HTML Errors report...")
-        errors = HTML_LAYOUTS[layout][1](known_issues)
+        errors = HTML_LAYOUTS[layout][1](known_issues, args.errors_view or "message")
         reporter.ReportToFile(errors, args.html_errors_filename)(tests_manager)
     if args.csv_file is not None:
         log.info("Generating CSV report...")
@@ -321,6 +329,9 @@ def write_reports(args: argparse.Namespace, tests_manager: TestsManager,
     if args.json_file is not None:
         log.info("Generating JSON summary...")
         JSONReporter(tests_manager).generate_to_file(args.json_file)
+    if args.errors_json is not None:
+        log.info("Generating errors JSON...")
+        ErrorsJSONReporter(tests_manager, known_issues).generate_to_file(args.errors_json)
 
 
 def check_fail_on(statuses: Iterable[str], tests_manager: TestsManager) -> int:

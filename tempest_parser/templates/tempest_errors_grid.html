@@ -1,4 +1,5 @@
 {% extends "grid_base.html" %}
+{% from "_errors.html" import run_summary with context %}
 {% block title %}Errors report{% endblock %}
 {% block heading %}Errors report{% endblock %}
 {% block style %}
@@ -11,7 +12,19 @@
 }
 
 @layer layout {
-  .runs { margin: 0 0 8px; color: var(--muted); }
+  .summary { margin: 0 0 4px; padding: 0; list-style: none; color: var(--muted); & .file { color: var(--fg); } }
+  .top-share { margin: 0 0 8px; color: var(--muted); }
+  .category { margin: 0; padding: 4px 8px; font-size: 0.95em; border-inline: 1px solid var(--line);
+    border-block-end: 1px solid var(--line); background: color-mix(in oklab, var(--kind) 30%, var(--bg)); }
+  .rerun {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 8px;
+    border-block-start: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    font-size: 0.85em; color: var(--muted);
+    &[hidden] { display: none; }
+    & button { font: inherit; padding: 0 8px; cursor: pointer; color: var(--fg); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 999px; }
+    & a { color: inherit; }
+  }
   .kinds { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 8px; }
   .kind-link {
     display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
@@ -157,12 +170,17 @@
 <section class="kind {{ css }}" id="{{ css }}s">
   <h2>{{ title }}: {{ groups | length }}</h2>
   {% for group in groups.values() %}
-  <details class="group" id="{{ group.anchor }}">
+  <details class="group" id="{{ group.anchor }}" data-rerun="{{ group.rerun_patterns | join('\n') }}">
     <summary>
       <span class="chevron"></span>
       <span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}{{ marks(css, group) }}</span>
       <span class="count"><span title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></span>
     </summary>
+    <div class="rerun" hidden>
+      <button type="button" class="copy-rerun">Copy re-run list</button>
+      <a class="download-rerun" href="#" download="{{ group.anchor }}.txt">Download re-run list</a>
+      <span>for <code>stestr run --include-list</code></span>
+    </div>
     {% for test in group.tests %}
     <div class="row">
       <div class="num">{{ loop.index }}</div>
@@ -180,12 +198,11 @@
   {% else %}
   <p class="none">None</p>
   {% endfor %}
+  <script type="application/json" class="views">{{ view_anchors[css] | tojson }}</script>
 </section>
 {% endmacro %}
 
-<p class="runs">
-{% for run in executions %}{{ run.filename }} &middot; {{ run.date_label }}{% if not loop.last %}; {% endif %}{% endfor %}
-</p>
+{{ run_summary() }}
 <nav class="kinds" aria-label="Sections">
   <a class="kind-link" href="#fails" style="--kind: var(--fail)">Unique fails: {{ fails | length }}</a>
   <a class="kind-link" href="#errors" style="--kind: var(--error)">Unique errors: {{ errors | length }}</a>
@@ -198,6 +215,11 @@
   <input type="search" id="filter-text" placeholder="Filter by message or test name" aria-label="Filter by message or test name">
   <button type="button" id="expand-all">Expand all</button>
   <button type="button" id="collapse-all">Collapse all</button>
+  <label>Group by <select id="view">
+    {% for name, label in [("message", "message"), ("exception", "exception type"), ("service", "service")] %}
+    <option value="{{ name }}"{% if name == view %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select></label>
   <span id="filter-count" class="count" aria-live="polite"></span>
 </form>
 
@@ -232,6 +254,15 @@
       if (words.length) { group.open = any; }
     });
     count.textContent = shown === total ? total + " tests" : shown + " of " + total + " tests";
+    // a category heading hides when none of its groups has a row left
+    document.querySelectorAll(".category").forEach(function (heading) {
+      var next = heading.nextElementSibling, any = false;
+      while (next && next.classList.contains("group")) {
+        if (next.querySelector(".row:not([hidden])")) { any = true; }
+        next = next.nextElementSibling;
+      }
+      heading.hidden = !any;
+    });
   }
 
   function openAll(open) {
@@ -245,12 +276,63 @@
     if (group && group.classList.contains("group")) { group.open = true; group.scrollIntoView(); }
   }
 
+  // the view: the groups as they are, or under a heading per exception type or service
+  // (the order comes from the report, in each section's "views" JSON)
+  var sections = document.querySelectorAll(".kind");
+  var original = [];
+  sections.forEach(function (section) {
+    original.push(Array.prototype.slice.call(section.querySelectorAll(":scope > .group")));
+  });
+  function showView(view) {
+    sections.forEach(function (section, i) {
+      section.querySelectorAll(":scope > .category").forEach(function (h) { h.remove(); });
+      var views = JSON.parse(section.querySelector(":scope > script.views").textContent);
+      var last = section.querySelector(":scope > script.views");
+      if (view === "message" || !views[view]) {
+        original[i].forEach(function (group) { section.insertBefore(group, last); });
+        return;
+      }
+      views[view].forEach(function (category) {
+        var heading = document.createElement("h3");
+        heading.className = "category";
+        heading.textContent = category[0];
+        section.insertBefore(heading, last);
+        category[1].forEach(function (id) { section.insertBefore(document.getElementById(id), last); });
+      });
+    });
+  }
+  var viewSelect = document.getElementById("view");
+  viewSelect.addEventListener("change", function () { showView(viewSelect.value); apply(); });
+
+  // re-run lists: each group's patterns, copied or downloaded as a text file
+  groups.forEach(function (group) {
+    var tools = group.querySelector(".rerun");
+    var list = group.dataset.rerun + "\n";
+    tools.querySelector(".copy-rerun").addEventListener("click", function (event) {
+      var button = event.currentTarget;
+      function done(text) { button.textContent = text; setTimeout(function () { button.textContent = "Copy re-run list"; }, 1500); }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(list).then(function () { done("Copied"); }, function () { done("Copy failed"); });
+      } else {
+        done("Copy failed");
+      }
+    });
+    tools.querySelector(".download-rerun").addEventListener("click", function (event) {
+      var link = event.currentTarget;
+      if (link.href.indexOf("blob:") !== 0) {
+        link.href = URL.createObjectURL(new Blob([list], {type: "text/plain"}));
+      }
+    });
+    tools.hidden = false;
+  });
+
   text.addEventListener("input", apply);
   window.addEventListener("hashchange", openTarget);
   document.getElementById("expand-all").addEventListener("click", function () { openAll(true); });
   document.getElementById("collapse-all").addEventListener("click", function () { openAll(false); });
   document.getElementById("filters").hidden = false;
   apply();
+  if (viewSelect.value !== "message") { showView(viewSelect.value); apply(); }
   openTarget();
 }());
 </script>

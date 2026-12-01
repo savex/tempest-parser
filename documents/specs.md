@@ -29,6 +29,8 @@ tparser [options] [inputfile]
 | `--xml-time-unit U` | Unit of XML `time` attributes, `s` or `ms`, instead of the guess (section 3). |
 | `--html-layout L` | Layout of the HTML reports (trending and errors): `grid` or `table` (section 6). Without it: the environment variable `TPARSER_HTML_LAYOUT`, else the config key `default_html_layout`, else `grid`. An unknown value in the variable or the config is an error (exit code 1) naming where it came from. |
 | `-e, --html-errors-filename F` | Write the errors report to `F`, of a single file or of a folder of runs (section 6). |
+| `--errors-view V` | How the errors report first shows its groups: `message` (the default), `exception` or `service` (section 6). |
+| `--errors-json F` | Write the errors report's groups as JSON (section 6) to `F`; works without `-e`. |
 | `--known-issues FILE` | Known issues for the errors report and `--fail-on-unknown` (section 6). Without it: the config key `known_issues`, else none. A missing file or a bad line is an error (exit code 1); the message names the file and the line. |
 | `--fail-on-unknown` | Exit with code `3` when a `FAIL` or `ERROR` group of the last run (by date) matches no known issue (all of them without a known issues file). Each such group is logged as a warning. Works without `-e`; with `--fail-on` the exit code is `3` when either finds something. |
 | `-c, --csv-file F` | Write the CSV report to `F`. |
@@ -198,7 +200,16 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   opens the group (a short script). Each test shows its class, name and options, uuid, time (in bold
   for the run's slowest tests), its `Details:` text and the other such lines, one per line, and its
   whole trace folded in a `<details>` element. Each message is a `<details>` group (closed at first)
-  that opens to a table of its tests.
+  that opens to a table of its tests. The report starts with each run's file name, date and counts
+  (passed, failed, errors, skipped; `TestsManager.summarize`) and, when there are failures, how many
+  of the `FAIL` and `ERROR` tests of the report the three largest fail and error groups hold
+  (`top_share`). With `--errors-view exception` or `service` the groups of each section come under a
+  heading per category (`categorize`): the exception type is the last part of the example's
+  exception name (`NotFound`; `Other` without an exception line or for `Details:`); the service of a
+  test is the package part after the top package and `api` (`tempest.api.compute...` -> `compute`,
+  `tempest.scenario...` -> `scenario`; the top package when that part is a test module, `Other`
+  without a package), and a group's service is that of most of its tests (ties: by name).
+  Categories with the most tests come first, then by name, `Other` last.
 - **Errors, several runs** (both layouts; `-e` with a folder): the groups take the results of every run
   in date order, each group lists the file names of its runs and each test shows its run's file name.
   Each `FAIL` or `ERROR` of the last run is marked **new** when the test had neither in the run before,
@@ -218,8 +229,15 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   options, the `Details:` line, the other trace lines and the folded trace) with its time, in bold for
   the run's slowest tests. A link to a group opens it. The groups
   open and close without scripts; a script adds a filter by words in the message and test name
-  (matching groups open, groups with no match hide through CSS `:has()`) and **Expand all** /
-  **Collapse all** buttons. A section without groups says `None`. Groups are laid out with
+  (matching groups open, groups with no match hide through CSS `:has()`; so do category headings
+  without a group left), **Expand all** / **Collapse all** buttons and a **Group by** switch
+  (message, exception type, service; it starts on `--errors-view`) that moves the groups under
+  their category headings in the page, in the order the report gives in each section's JSON
+  (`<script type="application/json" class="views">`). Each group has a re-run list: its tests'
+  patterns (`data-rerun`), one per test, `^class\.name(\[.*\])?(options)$` escaped, which find the test's
+  id whatever its tags, for `stestr run --include-list` (or `tempest run --include-list`); the script
+  adds **Copy re-run list** (clipboard) and **Download re-run list** (`<anchor>.txt`, made in the
+  page). A section without groups says `None`. Groups are laid out with
   `content-visibility: auto`. Colours, the theme switch and printing are those of the grid trending
   report; both extend `templates/grid_base.html`.
 - **CSV** (`csv.writer`, quoted as needed): header `"", "class/test name"`, the required run's date or
@@ -231,6 +249,14 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   baseline list that this run doesn't have), `added` (tests of this run that aren't in the baseline list;
   all of them without `-i`), `time` (seconds) and `statuses` (count of every status found). The
   `required` list is left out. The HTML trending reports show the same counts (`TestsManager.summarize`).
+- **Errors JSON** (`--errors-json`, `reports/errors_json.py`): `{"runs": [...], "top3": {...},
+  "groups": [...]}`. Runs (date order) have `name`, `file`, `date`, `ok`, `fail`, `error` and `skip`;
+  `top3` has `covered` and `total` (as in the report). Groups come in report order by kind (`fail`,
+  `error`, `skip`, `fixed`), each with `kind`, `key`, `example`, `anchor`, `exception`, `service`,
+  `runs` (file names), `known` (true or false for fail and error groups with known issues, else null),
+  `issue` (`pattern`, `link`, `line`, or null) and `tests`: `class`, `name`, `options`, `uuid`, `run`
+  (file name), `status`, `mark` (`new`, `recurring`, `fixed` or empty), `message`, `time` and `rerun`
+  (the re-run pattern).
 - HTML reports are rendered with Jinja2 autoescaping; every field from the results is escaped, and line
   breaks in messages become `<br />`. Reports never change the results they are given.
 

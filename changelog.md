@@ -25,6 +25,11 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   unknown value is an error naming where it came from (plan item 32).
 - Grid reports end with a line pointing old browsers to `--html-layout table`.
 - Errors report: an **Errors** section for `ERROR` results, between fails and skips (plan item 36).
+- Errors report: each run's counts and the share of failures in the three largest groups at the top;
+  `--errors-view exception|service` puts the groups under their exception type or service (a
+  **Group by** switch in the grid layout); each grid group can copy or download a re-run list for
+  `stestr run --include-list`; `--errors-json FILE` writes the groups as JSON (plan items 42, 46
+  and 47).
 - Errors report of several runs: `-e` takes a folder. Each group lists its runs; the last run's
   failures are marked **new** or **recurring** against the run before, and a **Fixed** section lists
   the failures of the run before that passed in the last run (plan item 44).

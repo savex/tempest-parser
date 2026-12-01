@@ -4,7 +4,7 @@ Make the package easier to change: shorter functions, one place for each rule (s
 counts, package files), and one HTML layout as the default.
 Then make the unique errors report better for triage (items 36–47).
 
-Status: **steps 1–8 done** (items 26–41 and 43–45; 3.1.0 released); next: step 9 (items 42, 46 and 47), then release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–9 done** (items 26–47; 3.1.0 released); next: release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -217,7 +217,7 @@ Messages like `Details: {u'message': u'...'}` are a printed Python dict.
   `Details:` text the second line; otherwise as now.
 - Done when: `split_message` tests cover a trace with and without an exception line.
 
-### 42. Group by exception type or service (optional view)
+### 42. Group by exception type or service (optional view) — done
 
 - A switch in the grid layout (and a heading level in the table layout) that groups the message
   groups under their exception type (`TimeoutException`, `NotFound`) or their service (the package
@@ -249,13 +249,16 @@ Messages like `Details: {u'message': u'...'}` are a printed Python dict.
 - Done when: tests cover matching, the marks, the exit code and a bad pattern (an error naming the
   line).
 
-### 46. Re-run lists
+### 46. Re-run lists — done
 
 - Each group has a button that copies its test ids, and a link that downloads them as a text file
   for `stestr run --load-list` (made in the page from the ids, no server).
+- As done: the lines are patterns for `stestr run --include-list`, not ids for `--load-list`, which
+  needs exact ids; the importers don't keep every id's tags (`[id-...,smoke]`), and a pattern finds
+  the test whatever its tags.
 - Done when: the ids in the page are those of the group; the grid layout's script handles both.
 
-### 47. Errors JSON and a run summary
+### 47. Errors JSON and a run summary — done
 
 - `--errors-json FILE`: the groups with their key, example message, kind, marks and tests, for bug
   trackers and CI dashboards. Documented in `documents/specs.md` section 6.

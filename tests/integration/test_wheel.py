@@ -51,6 +51,8 @@ def test_wheel_contents(installed):
                  "tempest_parser/templates/tempest_errors_grid.html",
                  "tempest_parser/templates/grid_base.html",
                  "tempest_parser/templates/tempest_errors_report.html",
+                 "tempest_parser/templates/_colors.html",
+                 "tempest_parser/templates/_errors.html",
                  "tempest_parser/py.typed"):
         assert path in names
     assert not [n for n in names if not n.startswith("tempest_parser")], \

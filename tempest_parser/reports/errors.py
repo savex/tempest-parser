@@ -2,11 +2,12 @@
 import hashlib
 import os
 import re
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from tempest_parser.const import Status
-from tempest_parser.manager.models import Result
+from tempest_parser.manager.models import Case, Result
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.reports.known_issues import KnownIssue, find_known
 
@@ -23,6 +24,14 @@ _FAILED = (Status.FAIL, Status.ERROR)
 
 # an exception line: a (dotted) name, a colon and text, as Python prints the end of a trace
 _EXCEPTION_LINE_RE = re.compile(r"[A-Za-z_][\w.]*: \S")
+
+# views of the errors report: the message groups as they are, or under their exception type or
+# their service
+VIEWS = ("message", "exception", "service")
+# the category of groups without an exception line or a service
+OTHER = "Other"
+# exception lines that aren't exceptions
+_NOT_EXCEPTIONS = {"Details"}
 
 # the variable parts of a message, replaced in order to make the grouping key
 KEY_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -53,6 +62,17 @@ class ErrorEntry:
     run: str = ""
     # NEW, RECURRING or FIXED (several runs only), else ""
     mark: str = ""
+
+    @property
+    def rerun_pattern(self) -> str:
+        """A regular expression for the test's id whatever its tags (`[id-...,smoke]`), for
+        re-run lists (`stestr run --include-list`): ^class.name(\\[.*\\])?(options)$."""
+        return f"^{re.escape(f'{self.test_class}.{self.test_name}')}(\\[.*\\])?" \
+            f"{re.escape(self.test_options)}$"
+
+    @property
+    def service(self) -> str:
+        return service_of(self.test_class)
 
     @property
     def run_file(self) -> str:
@@ -92,6 +112,22 @@ class ErrorGroup:
         """The file names of the runs the group's tests come from, in report order."""
         return list(dict.fromkeys(entry.run_file for entry in self.tests))
 
+    @property
+    def rerun_patterns(self) -> list[str]:
+        """The re-run patterns of the group's tests, each once, in report order."""
+        return list(dict.fromkeys(entry.rerun_pattern for entry in self.tests))
+
+    @property
+    def exception(self) -> str:
+        """The exception type of the example (the last part of its dotted name), or OTHER."""
+        return exception_type(self.example)
+
+    @property
+    def service(self) -> str:
+        """The service most of the group's tests belong to (ties: by name), or OTHER."""
+        counts = Counter(entry.service for entry in self.tests)
+        return min(counts, key=lambda name: (-counts[name], name)) if counts else OTHER
+
 
 Groups = dict[str, ErrorGroup]
 
@@ -113,6 +149,50 @@ def message_key(message: str) -> str:
     for pattern, placeholder in KEY_PATTERNS:
         message = pattern.sub(placeholder, message)
     return message
+
+
+def exception_type(message: str) -> str:
+    """The exception type of an exception line (`a.b.NotFound: text` -> `NotFound`), or OTHER."""
+    if not _EXCEPTION_LINE_RE.match(message):
+        return OTHER
+    name = message.split(":", 1)[0].rsplit(".", 1)[-1]
+    return OTHER if name in _NOT_EXCEPTIONS else name
+
+
+def service_of(class_name: str) -> str:
+    """The service of a test class: the package part after the top package and `api`
+    (`tempest.api.compute.servers.test_servers.X` -> `compute`, `tempest.scenario.test_x.X`
+    -> `scenario`); when that part is a test module, the top package; OTHER without a package."""
+    parts = class_name.split(".")[:-1]
+    if not parts:
+        return OTHER
+    rest = parts[1:]
+    if rest and rest[0] == "api":
+        rest = rest[1:]
+    if rest and not rest[0].startswith("test"):
+        return rest[0]
+    return parts[0]
+
+
+def categorize(groups: Iterable[ErrorGroup], view: str) -> list[tuple[str, list[ErrorGroup]]]:
+    """[(category, groups)] of a view ("exception" or "service"): the categories with the most
+    tests first, then by name, OTHER last; the groups keep their order."""
+    categories: dict[str, list[ErrorGroup]] = {}
+    for group in groups:
+        name = group.exception if view == "exception" else group.service
+        categories.setdefault(name, []).append(group)
+
+    def order(item: tuple[str, list[ErrorGroup]]) -> tuple[bool, int, str]:
+        name, members = item
+        return name == OTHER, -sum(len(g.tests) for g in members), name
+    return sorted(categories.items(), key=order)
+
+
+def top_share(groups: ErrorGroups, count: int = 3) -> tuple[int, int]:
+    """(failures in the `count` largest fail and error groups, all failures) of the report."""
+    sizes = sorted((len(group.tests) for group in [*groups.fails.values(),
+                                                    *groups.errors.values()]), reverse=True)
+    return sum(sizes[:count]), sum(sizes)
 
 
 def anchor(kind: str, key: str) -> str:
@@ -173,8 +253,8 @@ class _Grouper:
     def __init__(self) -> None:
         self.used: set[str] = set()
 
-    def add(self, target: Groups, kind: str, class_name: str, test_name: str, uuid: str,
-            options: str, result: Result, run: str, mark: str = "") -> None:
+    def add(self, target: Groups, kind: str, class_name: str, test: Case, result: Result,
+            run: str, mark: str = "") -> None:
         message, details, additional = split_message(result)
         key = message_key(message)
         group = target.get(key)
@@ -187,8 +267,8 @@ class _Grouper:
                 unique = f"{name}-{n}"
             self.used.add(unique)
             group = target[key] = ErrorGroup(key, message, unique)
-        group.tests.append(ErrorEntry(class_name, test_name, uuid, options, details,
-                                      additional, result, message, run, mark))
+        group.tests.append(ErrorEntry(class_name, test.test_name, test.uuid, test.test_options,
+                                      details, additional, result, message, run, mark))
 
 
 def group_by_message(tm: TestsManager, runs: Sequence[str]) -> ErrorGroups:
@@ -214,16 +294,14 @@ def group_by_message(tm: TestsManager, runs: Sequence[str]) -> ErrorGroups:
                 if run == last and status in _FAILED:
                     mark = RECURRING if _status(test.results.get(before)) in _FAILED else NEW
                 kind, target = kinds[Status(status)]
-                grouper.add(target, kind, class_name, test.test_name, test.uuid,
-                            test.test_options, result, run, mark)
+                grouper.add(target, kind, class_name, test, result, run, mark)
     if last:
         for class_name, tests in tm.tests.items():
             for test in tests:
                 previous = test.results.get(before)
                 if (previous is not None and _status(previous) in _FAILED
                         and _status(test.results.get(last)) == Status.OK):
-                    grouper.add(groups.fixed, FIXED, class_name, test.test_name, test.uuid,
-                                test.test_options, previous, before, FIXED)
+                    grouper.add(groups.fixed, FIXED, class_name, test, previous, before, FIXED)
     return ErrorGroups(_largest_first(groups.fails), _largest_first(groups.errors),
                        _largest_first(groups.skips), _largest_first(groups.fixed))
 
@@ -233,3 +311,12 @@ def mark_known(groups: ErrorGroups, issues: tuple[KnownIssue, ...]) -> None:
     group's key or example."""
     for group in [*groups.fails.values(), *groups.errors.values()]:
         group.known = find_known(issues, group.key, group.example)
+
+
+def error_groups(tm: TestsManager, runs: Sequence[str],
+                 known_issues: tuple[KnownIssue, ...] | None = None) -> ErrorGroups:
+    """group_by_message, with the fail and error groups marked by the known issues if given."""
+    groups = group_by_message(tm, runs)
+    if known_issues is not None:
+        mark_known(groups, known_issues)
+    return groups

@@ -1,0 +1,14 @@
+{#- Parts shared by the errors report layouts. -#}
+
+{#- Each run's counts, then the share of the failures held by the three largest groups. -#}
+{%- macro run_summary() -%}
+<ul class="summary" aria-label="Runs">
+{% for run in runs %}
+{% set counts = summaries[run.name] %}
+  <li><span class="file">{{ run.filename }}</span> &middot; {{ run.date_label }}: {{ counts.ok }} passed, {{ counts.fail }} failed, {{ counts.error }} errors, {{ counts.skip }} skipped</li>
+{% endfor %}
+</ul>
+{% if top_total %}
+<p class="top-share">The 3 largest failure groups hold {{ top_covered }} of {{ top_total }} failures ({{ (100 * top_covered / top_total) | round | int }}%).</p>
+{% endif %}
+{%- endmacro %}

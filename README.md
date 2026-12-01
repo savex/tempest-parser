@@ -156,6 +156,17 @@ issue, so a CI step fails only on new problems:
 tparser -e errors.html --known-issues known.txt --fail-on-unknown runs_folder
 ```
 
+The report starts with each run's counts and the share of failures held by the three largest groups.
+`--errors-view exception` (or `service`) puts the groups under a heading per exception type (or per
+service: compute, network, ...); the grid layout switches between the views in the page. Each group of
+the grid layout can copy or download a re-run list: one regular expression per test, for
+`stestr run --include-list`. `--errors-json` writes the groups, their marks and tests as JSON for bug
+trackers and dashboards:
+
+```bash
+tparser -e errors.html --errors-json errors.json --errors-view service runs_folder
+```
+
 This report groups FAILs, ERRORs and SKIPs by their main message to produce lists of unique failures,
 errors and skips, the groups with the most tests first. Messages that differ only in uuids, hex ids,
 IP addresses, quoted names and numbers share a group: its title is the message with those parts
@@ -213,6 +224,8 @@ stestr last --subunit | tparser -r trending.html -j summary.json --fail-on FAIL 
 | `--xml-time-unit` | Unit of XML test times, `s` or `ms`. Without it, a file with whole numbers only is read as milliseconds. |
 | `--html-layout` | HTML report layout (`-r` and `-e`): `grid` (CSS grid, sticky headers, light / dark switch; the default) or `table` (for old browsers). Default: `TPARSER_HTML_LAYOUT`, else the config's `default_html_layout`, else `grid`. |
 | `-e, --html-errors-filename` | Write the HTML unique errors report. With a folder of runs, the last run's failures are marked new or recurring and the fixed ones get a section. |
+| `--errors-view` | How the errors report first shows its groups: `message` (the default), `exception` or `service`. |
+| `--errors-json` | Write the errors report's groups (key, example, kind, marks, tests) as JSON. |
 | `--known-issues` | Known issues file for the errors report (lines of `pattern<TAB>link`). Default: the config's `known_issues`. |
 | `--fail-on-unknown` | Exit with code 3 when a failure of the last run matches no known issue. |
 | `-c, --csv-file` | Write the CSV report. |
