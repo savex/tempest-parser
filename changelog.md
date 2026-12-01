@@ -11,6 +11,8 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-01
+
 ### Changed
 - README: what is new in 3.5.0, the errors report in a section of its own (several runs, known issues,
   views, re-run lists, JSON), the 3.5.0 status; examples: the 4-run errors report grouped by service,
@@ -330,7 +332,8 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
 ### Fixed
 - Escaping in the trending report.
 
-[Unreleased]: https://github.com/savex/tempest-parser/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/savex/tempest-parser/compare/v3.5.1...HEAD
+[3.5.1]: https://github.com/savex/tempest-parser/releases/tag/v3.5.1
 [3.5.0]: https://github.com/savex/tempest-parser/releases/tag/v3.5.0
 [3.1.0]: https://github.com/savex/tempest-parser/releases/tag/v3.1.0
 [3.0.0]: https://github.com/savex/tempest-parser/releases/tag/v3.0.0
