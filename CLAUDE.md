@@ -2,7 +2,8 @@
 
 CLI (`tparser`) that imports test results (Tempest log, subunit, jUnit XML, Rally JSON, CSV) from many runs,
 matches tests across them and writes HTML trending / errors reports and CSV. Usage in `README.md`; behaviour in
-`documents/specs.md`; the CI plan in `documents/plan.md`; changes in `changelog.md`.
+`documents/specs.md`; the CI plan in `documents/plan.md`; the refactoring plan in `documents/refactoring.md`;
+changes in `changelog.md`.
 
 ## Layout
 

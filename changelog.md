@@ -11,6 +11,10 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+### Added
+- `documents/refactoring.md`: the refactoring plan (items 26–35), including making the grid layout the
+  default in 4.0.0 with `--html-layout table` and a config key as the fallback.
+
 ### Changed
 - Release: uploads go through two GitHub environments with trusted publishing, `stage` (TestPyPI) and
   then `prod` (PyPI, the publisher PyPI now has); each upload runs only when its environment's
