@@ -132,12 +132,17 @@ tparser -e errors.html single_run.json
 ```
 
 This report groups FAILs, ERRORs and SKIPs by their main message to produce lists of unique failures,
-errors and skips, the groups with the most tests first. Each message is a collapsible group listing its
-tests with their options, uuid and time; the grid layout adds a filter, **Expand all** / **Collapse all**
-buttons and the same light / dark switch as the trending report.
-If there is no main message, it is taken from the trace: the first of the additional lines, up to its
-`:`, becomes the main message (a skip without either says `No reason given`). Each test shows the text
-after `Details: ` and the additional lines, which are the trace lines that:
+errors and skips, the groups with the most tests first. Messages that differ only in uuids, hex ids,
+IP addresses, quoted names and numbers share a group: its title is the message with those parts
+replaced (`Server <uuid> not found`), with the first test's real message under it. Each group is
+collapsible, has a link of its own (`#fail-1a2b3c4d`, the same for the same message on every run) and
+lists its tests with their options, uuid, time and folded trace; the grid layout adds a filter,
+**Expand all** / **Collapse all** buttons and the same light / dark switch as the trending report.
+When the trace ends with an exception line (`NotFound: Object not found`), that line is the main
+message unless the result has a message of its own other than `Details: ...`. Otherwise, if there is
+no main message, the first of the additional lines, up to its `:`, becomes the main message (a skip
+without either says `No reason given`). Each test shows the text after `Details: ` and the additional
+lines, which are the trace lines that:
 - aren't blank
 - don't start with whitespace (regular expression `\s`)
 - don't start with `Trace`

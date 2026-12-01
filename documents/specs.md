@@ -176,19 +176,31 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   CSS nesting (browsers from 2024 on). Printing drops the scrolling, the sticky parts and the switch, in
   light colours.
 - **Errors, table layout** (`--html-layout table`, `templates/tempest_errors_report.html`): `FAIL`, `ERROR`
-  and `SKIP` results from one run, in three sections (fails, errors, skips), grouped by main message
-  (`reports/errors.py`, `group_by_message`); the groups with the most tests come first, then by message.
-  The main message is the result message (a message starting with `Trace` is read as the trace); if
-  there is none, it is the first non-blank trace line that doesn't start with whitespace or `Trace`, up
-  to its `:`; with neither such lines nor a `Details:` line it is `No reason given` for a skip and
-  `Fail message can't be extracted` otherwise. Each test shows its class, name and options, uuid, time
-  (in bold for the run's slowest tests), its `Details:` text and the other such lines, one per line.
-  Each message is a `<details>` group (closed at first) that opens to a table of its tests; no script.
+  and `SKIP` results from one run, in three sections (fails, errors, skips), grouped by the key of their
+  main message (`reports/errors.py`, `group_by_message`); the groups with the most tests come first,
+  then by key. The trace is read from after its `failure:` text, if any. Its lines are those that aren't
+  blank and don't start with whitespace or `Trace`; a `Details:` line gives the details. The main
+  message is the last such line that is an exception line (a dotted name, `: ` and text) when the
+  result's message is empty, starts with `Details:` or starts with `Trace` (then it is read as the
+  trace); else the result's message; else the lines joined with `, ` up to the first `:`; with neither
+  such lines nor a `Details:` line it is `No reason given` for a skip and `Fail message can't be
+  extracted` otherwise. The key is the main message with, in this order, uuids (`<uuid>`), `0x` hex
+  and 32-digit hex ids (`<id>`), IPv4 addresses with an optional prefix length (`<ip>`), text in single
+  or double quotes (`'<name>'`, `"<name>"`) and whole numbers or decimals (`<N>`) replaced
+  (`KEY_PATTERNS`); IPv6 addresses are not replaced. A group shows its key and, when it differs, the
+  first test's main message as an example. Each group has the anchor `<kind>-<8 hex digits>` (`fail`,
+  `error` or `skip`, then the start of the key's SHA-1; `-2`, `-3`, ... if two keys start alike), so a
+  report of the same input keeps its anchors, and a `#` link to it; opening the report at that anchor
+  opens the group (a short script). Each test shows its class, name and options, uuid, time (in bold
+  for the run's slowest tests), its `Details:` text and the other such lines, one per line, and its
+  whole trace folded in a `<details>` element. Each message is a `<details>` group (closed at first)
+  that opens to a table of its tests.
 - **Errors, grid layout** (the default, `templates/tempest_errors_grid.html`): the same groups.
   Under the run's file name and date, links jump to the fails, errors and skips sections, whose titles stick
   to the top. Each message is a `<details>` group (closed at first) whose summary row shows the
-  message and its number of tests; open, it lists each test (class, name and options, the `Details:`
-  line and the other trace lines) with its time, in bold for the run's slowest tests. The groups
+  key, its example, its number of tests and its link; open, it lists each test (class, name and
+  options, the `Details:` line, the other trace lines and the folded trace) with its time, in bold for
+  the run's slowest tests. A link to a group opens it. The groups
   open and close without scripts; a script adds a filter by words in the message and test name
   (matching groups open, groups with no match hide through CSS `:has()`) and **Expand all** /
   **Collapse all** buttons. A section without groups says `None`. Groups are laid out with

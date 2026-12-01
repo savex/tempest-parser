@@ -109,6 +109,7 @@
   /* a message group: offscreen groups skip layout and paint */
   .group {
     content-visibility: auto;
+    scroll-margin-block-start: 2.5em;
     contain-intrinsic-size: auto 2.5em;
     border-inline: 1px solid var(--line);
     border-block-end: 1px solid var(--line);
@@ -139,8 +140,10 @@
   }
   .group[open] .chevron::before { rotate: 45deg; }
   .message { font-weight: bold; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .example { display: block; margin-block-start: 2px; font-weight: normal; color: var(--muted); }
   .count {
-    display: grid; place-items: center;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    & .link { color: var(--muted); text-decoration: none; &:hover { color: var(--fg); } }
     & span {
       min-inline-size: 2.4em; padding: 0 6px; border-radius: 999px; text-align: center;
       background: var(--kind); color: #fff; font-size: 0.85em;
@@ -159,6 +162,11 @@
     & .params { font-size: 0.8em; color: var(--muted); padding-inline-start: 1ch; }
   }
   .time { text-align: end; font-size: 0.85em; color: var(--muted); }
+  .trace {
+    font-size: 0.8em; color: var(--muted); padding-inline-start: 1ch;
+    & summary { cursor: pointer; inline-size: fit-content; }
+    & pre { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+  }
   .time.slowest { font-weight: bold; color: var(--fg); }
   .none { margin: 0; padding: 6px 8px; color: var(--muted); border: 1px solid var(--line); }
 }
@@ -243,34 +251,40 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
 
 <section class="kind fail" id="fails">
   <h2>Unique fails: 2</h2>
-  <details class="group">
+  <details class="group" id="fail-cd564384">
     <summary>
       <span class="chevron"></span>
-      <span class="message">Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}
-</span>
-      <span class="count"><span title="Tests">1</span></span>
-    </summary>
-    <div class="row">
-      <div class="num">1</div>
-      <div class="test">
-        <span class="name">tempest.api.identity.admin.test_users.UsersTestJSON.test_delete_user</span>
-<span class="params">{u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</span><span class="params">NotFound: Object not found</span>      </div>
-      <div class="time">3.93s</div>
-    </div>
-  </details>
-  <details class="group">
-    <summary>
-      <span class="chevron"></span>
-      <span class="message">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}
-</span>
-      <span class="count"><span title="Tests">1</span></span>
+      <span class="message">Conflict: An object with that identifier already exists</span>
+      <span class="count"><span title="Tests">1</span><a class="link" href="#fail-cd564384" title="Link to this group">#</a></span>
     </summary>
     <div class="row">
       <div class="num">1</div>
       <div class="test">
         <span class="name">tempest.api.network.test_networks.NetworksTestJSON.test_create_delete_subnet_with_dhcp_enabled</span>
-<span class="params">{u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</span><span class="params">Conflict: An object with that identifier already exists</span>      </div>
+<span class="params">{u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</span><span class="params">Conflict: An object with that identifier already exists</span><details class="trace"><summary>Trace</summary><pre>Traceback (most recent call last):
+  File &#34;tempest/api/network/test_networks.py&#34;, line 233, in test_create_delete_subnet_with_dhcp_enabled
+    self._create_verify_delete_subnet(enable_dhcp=True)
+Conflict: An object with that identifier already exists
+Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}</pre></details>      </div>
       <div class="time">9.67s</div>
+    </div>
+  </details>
+  <details class="group" id="fail-cb04804f">
+    <summary>
+      <span class="chevron"></span>
+      <span class="message">NotFound: Object not found</span>
+      <span class="count"><span title="Tests">1</span><a class="link" href="#fail-cb04804f" title="Link to this group">#</a></span>
+    </summary>
+    <div class="row">
+      <div class="num">1</div>
+      <div class="test">
+        <span class="name">tempest.api.identity.admin.test_users.UsersTestJSON.test_delete_user</span>
+<span class="params">{u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</span><span class="params">NotFound: Object not found</span><details class="trace"><summary>Trace</summary><pre>Traceback (most recent call last):
+  File &#34;tempest/api/identity/admin/test_users.py&#34;, line 145, in test_delete_user
+    self.client.delete_user(user[&#39;id&#39;])
+NotFound: Object not found
+Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}</pre></details>      </div>
+      <div class="time">3.93s</div>
     </div>
   </details>
 </section>
@@ -282,11 +296,11 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
 
 <section class="kind skip" id="skips">
   <h2>Unique skips: 1</h2>
-  <details class="group">
+  <details class="group" id="skip-35e691fb">
     <summary>
       <span class="chevron"></span>
       <span class="message">No reason given</span>
-      <span class="count"><span title="Tests">1</span></span>
+      <span class="count"><span title="Tests">1</span><a class="link" href="#skip-35e691fb" title="Link to this group">#</a></span>
     </summary>
     <div class="row">
       <div class="num">1</div>
@@ -329,11 +343,20 @@ run_4.log &middot; 23/11/2026 22:08 GMT</p>
     groups.forEach(function (group) { group.open = open; });
   }
 
+  // a link to a group (#fail-1a2b3c4d) opens it
+  function openTarget() {
+    var id = window.location.hash.slice(1);
+    var group = id && document.getElementById(id);
+    if (group && group.classList.contains("group")) { group.open = true; group.scrollIntoView(); }
+  }
+
   text.addEventListener("input", apply);
+  window.addEventListener("hashchange", openTarget);
   document.getElementById("expand-all").addEventListener("click", function () { openAll(true); });
   document.getElementById("collapse-all").addEventListener("click", function () { openAll(false); });
   document.getElementById("filters").hidden = false;
   apply();
+  openTarget();
 }());
 </script>
 <p class="footer">Old browser? Use <code>--html-layout table</code></p>

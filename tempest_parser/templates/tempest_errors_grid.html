@@ -35,6 +35,7 @@
   /* a message group: offscreen groups skip layout and paint */
   .group {
     content-visibility: auto;
+    scroll-margin-block-start: 2.5em;
     contain-intrinsic-size: auto 2.5em;
     border-inline: 1px solid var(--line);
     border-block-end: 1px solid var(--line);
@@ -65,8 +66,10 @@
   }
   .group[open] .chevron::before { rotate: 45deg; }
   .message { font-weight: bold; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .example { display: block; margin-block-start: 2px; font-weight: normal; color: var(--muted); }
   .count {
-    display: grid; place-items: center;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    & .link { color: var(--muted); text-decoration: none; &:hover { color: var(--fg); } }
     & span {
       min-inline-size: 2.4em; padding: 0 6px; border-radius: 999px; text-align: center;
       background: var(--kind); color: #fff; font-size: 0.85em;
@@ -85,6 +88,11 @@
     & .params { font-size: 0.8em; color: var(--muted); padding-inline-start: 1ch; }
   }
   .time { text-align: end; font-size: 0.85em; color: var(--muted); }
+  .trace {
+    font-size: 0.8em; color: var(--muted); padding-inline-start: 1ch;
+    & summary { cursor: pointer; inline-size: fit-content; }
+    & pre { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+  }
   .time.slowest { font-weight: bold; color: var(--fg); }
   .none { margin: 0; padding: 6px 8px; color: var(--muted); border: 1px solid var(--line); }
 }
@@ -119,14 +127,14 @@
 {% macro kind(css, title, groups) %}
 <section class="kind {{ css }}" id="{{ css }}s">
   <h2>{{ title }}: {{ groups | length }}</h2>
-  {% for message, tests in groups.items() %}
-  <details class="group">
+  {% for group in groups.values() %}
+  <details class="group" id="{{ group.anchor }}">
     <summary>
       <span class="chevron"></span>
-      <span class="message">{{ message }}</span>
-      <span class="count"><span title="Tests">{{ tests | length }}</span></span>
+      <span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}</span>
+      <span class="count"><span title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></span>
     </summary>
-    {% for test in tests %}
+    {% for test in group.tests %}
     <div class="row">
       <div class="num">{{ loop.index }}</div>
       <div class="test">
@@ -134,6 +142,7 @@
         {% if test.uuid %}<span class="params">{{ test.uuid }}</span>{% endif %}
         {% if test.trace_details %}<span class="params">{{ test.trace_details }}</span>{% endif %}
         {% for line in test.trace_additional %}<span class="params">{{ line }}</span>{% endfor %}
+        {% if test.trace %}<details class="trace"><summary>Trace</summary><pre>{{ test.trace }}</pre></details>{% endif %}
       </div>
       <div class="time{% if test.slowest %} slowest{% endif %}">{{ format_seconds(test.time) }}</div>
     </div>
@@ -196,11 +205,20 @@
     groups.forEach(function (group) { group.open = open; });
   }
 
+  // a link to a group (#fail-1a2b3c4d) opens it
+  function openTarget() {
+    var id = window.location.hash.slice(1);
+    var group = id && document.getElementById(id);
+    if (group && group.classList.contains("group")) { group.open = true; group.scrollIntoView(); }
+  }
+
   text.addEventListener("input", apply);
+  window.addEventListener("hashchange", openTarget);
   document.getElementById("expand-all").addEventListener("click", function () { openAll(true); });
   document.getElementById("collapse-all").addEventListener("click", function () { openAll(false); });
   document.getElementById("filters").hidden = false;
   apply();
+  openTarget();
 }());
 </script>
 {% endblock %}

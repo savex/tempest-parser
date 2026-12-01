@@ -25,6 +25,9 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   unknown value is an error naming where it came from (plan item 32).
 - Grid reports end with a line pointing old browsers to `--html-layout table`.
 - Errors report: an **Errors** section for `ERROR` results, between fails and skips (plan item 36).
+- Errors report: each test's whole trace, folded; each group has a link of its own
+  (`#fail-1a2b3c4d`), which stays the same for the same message, and opening it opens the group
+  (plan item 43).
 - `documents/refactoring.md`: items 36–47 (section M) plan improvements to the unique errors report;
   they ship with the grid default and the removals as 3.5.0 (instead of 4.0.0 and 4.x).
 
@@ -40,6 +43,12 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   (plan items 37–39).
 - Config: a boolean outside `configparser`'s words (`yeah`, `yup`, `certainly`, `uh-huh`, `t`, `y`, ...) is
   an error (exit code 1) instead of a warning.
+- Errors report: messages that differ only in uuids, hex ids, IP addresses, quoted names and
+  numbers share a group, titled with those parts replaced (`Server <uuid> not found`) and the first
+  test's message as its example (plan item 40).
+- Errors report: when the trace ends with an exception line (`NotFound: Object not found`), that line
+  is the main message instead of a `Details: ...` message or the text up to the first `:`; the
+  details stay the second line (plan item 41).
 - CI: the macOS test jobs are inactive for now (they often waited for a runner until they were
   cancelled); pushes and pull requests test ubuntu and Windows, and the Tests workflow still runs
   macOS by hand with `os=macos`.
@@ -55,6 +64,7 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
 
 ### Fixed
 - Errors report: `ERROR` results (setUpClass failures and the like) were left out.
+- Errors report: a jUnit XML trace starting with `failure:` gave the main message `failure`.
 - Errors report: a skip without a reason was grouped under "Fail message can't be extracted"; it is
   "No reason given" now. A blank line in a trace no longer makes main messages such as ", ValueError".
 

@@ -4,7 +4,7 @@ Make the package easier to change: shorter functions, one place for each rule (s
 counts, package files), and one HTML layout as the default.
 Then make the unique errors report better for triage (items 36–47).
 
-Status: **steps 1–6 done** (items 26–39; 3.1.0 released); next: step 7 (items 40, 41 and 43), then steps 8–9 and release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1–7 done** (items 26–41 and 43; 3.1.0 released); next: step 8 (items 44 and 45), then step 9 and release **3.5.0** with steps 5–9. Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -199,7 +199,7 @@ titles differ ("Tempest Presorted Errors Report", "Errors report").
 - Groups are sorted by test count (descending), then by message, instead of first-seen order.
 - Done when: a functional test checks the order.
 
-### 40. Group messages that differ only in names, ids and numbers
+### 40. Group messages that differ only in names, ids and numbers — done
 
 A server name, uuid, IP address or timeout in a message splits one cause into many groups.
 
@@ -209,7 +209,7 @@ A server name, uuid, IP address or timeout in a message splits one cause into ma
 - Done when: a parametrized test covers each pattern; two messages that differ only in a uuid share
   a group; a message without variable parts keeps its text.
 
-### 41. The exception line as the main message
+### 41. The exception line as the main message — done
 
 Messages like `Details: {u'message': u'...'}` are a printed Python dict.
 
@@ -224,7 +224,7 @@ Messages like `Details: {u'message': u'...'}` are a printed Python dict.
   part of the class: compute, network, identity).
 - Done when: the grouping has functional tests; the switch works without reloading the page.
 
-### 43. Folded traces and group links
+### 43. Folded traces and group links — done
 
 - Each test gets its trace folded in a `<details>` element, as the trending report's `-d` notes.
 - Each group gets an anchor made from its key (`#fail-<short hash>`), so a group can be linked.

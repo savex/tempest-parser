@@ -83,18 +83,36 @@
             padding-left: 10px;
         }
         p.none { color: var(--muted); }
+        .example {
+            display: block;
+            margin-top: 2px;
+            font-weight: normal;
+            opacity: 0.85;
+        }
+        details.group > summary > .link {
+            display: table-cell;
+            width: 2%;
+            padding: 5px;
+            vertical-align: middle;
+            text-align: center;
+            color: var(--muted);
+            text-decoration: none;
+        }
+        details.trace { font-size: xx-small; color: var(--muted); padding-left: 10px; }
+        details.trace > summary { cursor: pointer; }
+        details.trace > pre { margin: 2px 0 0; white-space: pre-wrap; word-wrap: break-word; color: var(--fg); }
     </style>
 </head>
 <body>
 
 {% macro kind(css, title, groups) %}
 <h2>{{ title }}: {{ groups | length }}</h2>
-{% for message, tests in groups.items() %}
-<details class="group {{ css }}">
-    <summary><span class="message">{{ message }}</span><span class="count" title="Tests">{{ tests | length }}</span></summary>
+{% for group in groups.values() %}
+<details class="group {{ css }}" id="{{ group.anchor }}">
+    <summary><span class="message">{{ group.key }}{% if group.example != group.key %}<span class="example">{{ group.example }}</span>{% endif %}</span><span class="count" title="Tests">{{ group.tests | length }}</span><a class="link" href="#{{ group.anchor }}" title="Link to this group">#</a></summary>
     <table class="report">
         <tbody>
-        {% for test in tests %}
+        {% for test in group.tests %}
         <tr>
             <td class="num">{{ loop.index }}</td>
             <td>
@@ -102,6 +120,7 @@
                 {% if test.uuid %}<div class="parameters">{{ test.uuid }}</div>{% endif %}
                 {% if test.trace_details %}<div class="parameters">{{ test.trace_details }}</div>{% endif %}
                 {% for line in test.trace_additional %}<div class="parameters">{{ line }}</div>{% endfor %}
+                {% if test.trace %}<details class="trace"><summary>Trace</summary><pre>{{ test.trace }}</pre></details>{% endif %}
             </td>
             <td class="time{% if test.slowest %} slowest{% endif %}">{{ format_seconds(test.time) }}</td>
         </tr>
@@ -118,6 +137,19 @@
 {{ kind("fail", "Unique fails", fails) }}
 {{ kind("error", "Unique errors", errors) }}
 {{ kind("skip", "Unique skips", skips) }}
+
+<script>
+// a link to a group (#fail-1a2b3c4d) opens it
+(function () {
+    function openTarget() {
+        var id = window.location.hash.slice(1);
+        var group = id && document.getElementById(id);
+        if (group && group.tagName === "DETAILS") { group.open = true; }
+    }
+    window.addEventListener("hashchange", openTarget);
+    openTarget();
+}());
+</script>
 
 </body>
 </html>

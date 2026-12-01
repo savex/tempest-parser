@@ -128,8 +128,8 @@ def test_html_layout(tmp_path, layout, marker):
 
 
 @pytest.mark.parametrize("layout, marker", [
-    ("table", '<details class="group fail">'),
-    (None, '<details class="group">'),
+    ("table", '<details class="group fail" id="fail-'),
+    (None, '<details class="group" id="fail-'),
 ])
 def test_errors_report_layout(tmp_path, layout, marker):
     out = tmp_path / "errors.html"
