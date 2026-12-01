@@ -232,7 +232,7 @@ milliseconds; `--xml-time-unit` now sets the unit.)
 
 ## 9. Requirements
 
-- Python 3.11 or newer (`requires-python`); CI tests 3.11–3.15 on Linux, macOS and Windows.
+- Python 3.11 or newer (`requires-python`); CI tests 3.11–3.15 on Linux and Windows (macOS only by hand for now).
 - Input files, piped text (every format but subunit) and the config file are read as UTF-8, and reports
   are written as UTF-8, whatever the locale. Console output escapes characters the console can't show.
 - Runtime dependencies (`pyproject.toml`): `jinja2>=3.1`, `markupsafe>=2.1`, `python-subunit>=1.4`,

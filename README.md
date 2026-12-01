@@ -236,7 +236,7 @@ Subunit v2 streams saved to a file.
 |---|---|
 | Input: Tempest log, subunit, jUnit XML (Tempest and raw / k8s), Rally JSON, CSV | Done |
 | Reports: HTML trending, HTML unique errors, CSV | Done |
-| Tests (smoke, functional, integration) and CI on Linux, macOS and Windows, Python 3.11–3.15 | Done |
+| Tests (smoke, functional, integration) and CI on Linux and Windows, Python 3.11–3.15 | Done; macOS only by hand for now |
 | Tag-based versioning, Bump version and Release workflows | Done; 0.3.0 and 3.0.0 were released through them |
 | Upload to PyPI from CI | Done (on from 3.0.0) |
 | Project rules for contributors ([CLAUDE.md](https://github.com/savex/tempest-parser/blob/master/CLAUDE.md)) | Done |
@@ -283,8 +283,8 @@ after a tag build as `X.Y.Z.devN`. `scripts/version.sh versions` shows the lates
 
 CI (`.github/workflows`):
 - **Tests** runs on pull requests and pushes to `master`: ruff, mypy, actionlint, package build and
-  `twine check`, version and test-tag checks, then the tests on ubuntu, macOS and Windows with Python
-  3.11–3.15, with a minimum coverage (`fail_under` in `pyproject.toml`).
+  `twine check`, version and test-tag checks, then the tests on ubuntu and Windows with Python
+  3.11–3.15 (macOS is inactive for now and runs only by hand, with `os=macos`), with a minimum coverage (`fail_under` in `pyproject.toml`).
 - **Version tracking** reports the version on every push to `master`.
 - **Bump version** (manual) picks the next version, updates `changelog.md`, commits
   `Release vX.Y.Z`, tags it and starts **Release**.

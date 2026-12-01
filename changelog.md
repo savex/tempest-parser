@@ -40,6 +40,9 @@ tempest-parser must use the interfaces 3.1.0 introduced (run it once under 3.1.0
   (plan items 37–39).
 - Config: a boolean outside `configparser`'s words (`yeah`, `yup`, `certainly`, `uh-huh`, `t`, `y`, ...) is
   an error (exit code 1) instead of a warning.
+- CI: the macOS test jobs are inactive for now (they often waited for a runner until they were
+  cancelled); pushes and pull requests test ubuntu and Windows, and the Tests workflow still runs
+  macOS by hand with `os=macos`.
 
 ### Removed
 - `TestsManager.split_test_name` and `tempest_log_parser.split_test_id`: use

@@ -27,7 +27,7 @@ changes in `changelog.md`.
 ## Rules
 
 - Python 3.11+ (`requires-python` in `pyproject.toml`, ruff `target-version`); CI tests 3.11–3.15 on
-  ubuntu, macOS and Windows, and builds and releases on the newest. The minimum is the oldest CPython still supported upstream:
+  ubuntu and Windows (macOS is inactive for now: only by hand, `os=macos`), and builds and releases on the newest. The minimum is the oldest CPython still supported upstream:
   raise it when that version reaches end of life (or earlier if a dependency needs it), add each new
   release to CI and the classifiers, and say why in the changelog.
 - Every commit that changes behaviour, configuration, interfaces, tooling or documents adds a line to

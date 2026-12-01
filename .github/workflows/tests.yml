@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       os:
-        description: "Operating systems for the test matrix"
+        description: "Operating systems for the test matrix (all: ubuntu and Windows; macOS only by hand)"
         type: choice
         options: [all, ubuntu, macos, windows]
         default: all
@@ -68,7 +68,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.os == 'all') && '["ubuntu-latest","macos-latest","windows-latest"]' || format('["{0}-latest"]', inputs.os)) }}
+        # macOS is inactive for now: its jobs often wait for a runner until they are cancelled.
+        # "all" runs ubuntu and Windows; run it by hand with os=macos.
+        os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.os == 'all') && '["ubuntu-latest","windows-latest"]' || format('["{0}-latest"]', inputs.os)) }}
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
