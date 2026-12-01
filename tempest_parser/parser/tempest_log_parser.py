@@ -53,7 +53,7 @@ from datetime import datetime
 from typing import IO
 
 from tempest_parser.const import Status
-from tempest_parser.manager.models import file_date, parse_seconds
+from tempest_parser.manager.models import Result, file_date, parse_seconds
 from tempest_parser.manager.names import TestId, parse_test_id
 from tempest_parser.manager.test_manager import TestsManager
 
@@ -115,8 +115,9 @@ def _test_id(text: str) -> TestId | None:
 
 
 def _target(test: TestId) -> tuple[str, str]:
-    """(class name, test name) as TestsManager takes them: a class fixture failure is stored
-    as class "setUpClass" (or "tearDownClass") with the class as the test name."""
+    """(class name, test name) of a test as split_test_id returned them and as filtered tests
+    are kept: a class fixture failure is class "setUpClass" (or "tearDownClass") with the
+    class as the test name."""
     return (test.setup, test.cls) if test.setup else (test.cls, test.name)
 
 
@@ -247,8 +248,9 @@ class TempestLogParser:
             return
         test = _TEST_RE.match(line)
         if test and test.group("result") and self._class_name:
-            self._add_result(self._class_name, test.group("name"), "", test.group("options") or "",
-                             test.group("result"), test.group("time"))
+            self._add_result(
+                TestId(self._class_name, test.group("name"), options=test.group("options") or ""),
+                test.group("result"), test.group("time"))
             return
         log.debug("Unknown text in line: %s", line)
 
@@ -256,17 +258,15 @@ class TempestLogParser:
         # "FAIL 0.00": the class setup or teardown failed
         parts = rest.split()
         if parts:
-            self._add_result(kind, class_name, "", "", parts[0],
+            self._add_result(TestId(class_name, setup=kind), parts[0],
                              parts[1] if len(parts) > 1 else None)
 
-    def _add_result(self, class_name: str, test_name: str, uuid: str, options: str, result: str,
-                    time: str | None, message: str = "") -> None:
+    def _add_result(self, test: TestId, result: str, time: str | None,
+                    message: str = "") -> None:
         if result in self.status_filters:
-            self._filtered.add((class_name, test_name, options))
+            self._filtered.add((*_target(test), test.options))
             return
-        self.test_mgr.add_result_for_test(
-            self.run_name, class_name, test_name, uuid, options, result, parse_seconds(time),
-            message=message)
+        self.test_mgr.add_result(self.run_name, test, Result(result, parse_seconds(time), message))
 
     # results: stestr layout
 
@@ -277,10 +277,9 @@ class TempestLogParser:
             log.debug("Unknown test id in line: %s", match.group(0))
             return
         status = Status.parse(match.group("status"))
-        class_name, test_name = _target(test)
         reason = match.group("reason") or ""
-        self._add_result(class_name, test_name, test.uuid, test.options, status,
-                         match.group("time"), message=reason if status == "SKIP" else "")
+        self._add_result(test, status, match.group("time"),
+                         message=reason if status == "SKIP" else "")
         # the attachments printed under the line: kept for failures, dropped otherwise
         self._state = FAIL_BODY
         self._head = match.group("id") if status not in ("OK", "SKIP", "X_FAIL") else None
@@ -341,13 +340,10 @@ class TempestLogParser:
         if test is None:
             # a section title such as "Totals", not a test
             return
-        class_name, test_name = _target(test)
-        uuid, options = test.uuid, test.options
-        if (class_name, test_name, options) in self._filtered:
+        if (*_target(test), test.options) in self._filtered:
             return
         lines = _attachment_trace(lines)
         message = "".join(line.lstrip() + "\n" for line in lines
                           if line.lstrip().startswith("Details: "))
         trace = "".join(line + "\n" for line in lines)
-        self.test_mgr.add_fail_data_for_test(
-            self.run_name, class_name, test_name, options, trace, message, uuid=uuid or None)
+        self.test_mgr.add_fail_data(self.run_name, test, message, trace)

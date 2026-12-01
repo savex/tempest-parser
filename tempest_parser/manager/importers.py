@@ -13,7 +13,7 @@ from subunit.test_results import TestByTestResult
 from testtools import StreamToExtendedDecorator
 
 from tempest_parser.const import REQUIRED_RUN, Status
-from tempest_parser.manager.models import file_date, parse_seconds
+from tempest_parser.manager.models import Result, file_date, parse_seconds
 from tempest_parser.manager.names import TestId, parse_test_id
 from tempest_parser.manager.test_manager import TestsManager
 
@@ -116,6 +116,14 @@ _XML_STATUS_TAGS = {"skipped", "failure", "error", "system-err"}
 # --xml-time-unit: divisor from the file's time attributes to seconds
 XML_TIME_UNITS = {"s": 1.0, "ms": 1000.0}
 
+# a k8s (klog) log line: "I0102 03:04:05.678: ..."
+_K8S_LOG_LINE_RE = re.compile(
+    r"^.{0,3}\s+\d{1,2}\s\d{1,2}:\d{1,2}:\d{1,2}\.\d{0,3}:.*$", re.MULTILINE)
+# a k8s error: everything between "<digit>\n" and "\n/go"
+_K8S_ERRORS_RE = re.compile(r"(?s)(?<=\d\n)(.*?)(?=\n\/go)", re.MULTILINE)
+_PYTEST_ERROR_RE = re.compile(r"^E\s+.*$", re.MULTILINE)
+_PYTEST_MESSAGE_RE = re.compile(r"^[a-z,A-Z]+\:\s.*$", re.MULTILINE)
+
 
 class XMLImporter(ImporterBase):
     # time attributes are seconds in jUnit XML, but some tools write whole milliseconds
@@ -172,153 +180,97 @@ class XMLImporter(ImporterBase):
                 _reason = f"{_s.tag}:\n{_s.text}\n{_reason}"
             return _status or Status.OK, _reason, _sysout
 
-    def _is_k8s_error(self, reason: str) -> bool:
-        _e1 = reason.count('errors.errorString')
-        _e2 = reason.count('errors.StatusError')
-        _k8s = reason.count('k8s.io')
-        _m = re.findall(
-            r"^.{0,3}\s+\d{1,2}\s\d{1,2}:\d{1,2}:\d{1,2}\.\d{0,3}:.*$",
-            reason,
-            re.MULTILINE
-        )
-        return bool(_e1 or _e2 or _k8s or _m)
+    def _test_id(self, node: Element) -> TestId:
+        """The test id of a testcase element; with raw names the name is kept whole."""
+        class_name = node.attrib["classname"]
+        # drop a '%' and the character after it
+        percent = class_name.find("%")
+        if percent > 0:
+            class_name = class_name[:percent] + class_name[percent + 2:]
+        name = node.attrib["name"]
+        if self.use_raw_names:
+            return TestId(class_name, name)
+        test_id = parse_test_id(f"{class_name}.{name}") or TestId("")
+        # the class is the one in the file, even when the id doesn't parse
+        return TestId(class_name, test_id.name, test_id.uuid, test_id.options, test_id.tags)
 
-    def _detect_pytest_errors(self, reason: str) -> list[str]:
-        _lines = re.findall(r"^[E]\s+.*$", reason, re.MULTILINE)
-        return _lines if len(_lines) > 0 else []
-
-    def _parse_pytest_error(self, lines: list[str]) -> tuple[str, str]:
-        # Extract message
-        _msg = ""
-        _trace = ""
-        for line in lines:
-            line = line[1:].strip()
-            # Save all message in the traceback
-            # detect message
-            m = re.search(r"^[a-z,A-Z]+\:\s.*$", line, re.MULTILINE)
-            if m:
-                _msg = m.group(0)
-            else:
-                _trace += line + '\n'
-        return _msg, _trace
+    def _add_testcase(self, run: str, node: Element) -> None:
+        status, reason, _sysout = self._parse_status(list(node))
+        if status in self.status_filters:
+            return
+        message, trace = "", ""
+        if status == Status.SKIP:
+            message = reason
+        elif status == Status.FAIL:
+            message, trace = self._failure(reason)
+        time = self._parse_duration(node.attrib.get("time", "0"))
+        self.tm.add_result(run, self._test_id(node), Result(status, time, message, trace))
 
     def parse(self) -> None:
-        tree = parse(self.source)
-        root = tree.getroot()
-
-        _execution_date = self.execution_date()
+        root = parse(self.source).getroot()
+        date = self.execution_date()
         self.time_scale = (self._detect_time_scale(root) if self.time_unit is None
                            else XML_TIME_UNITS[self.time_unit])
-        _all_testsuites = []
-        # We should be ready for multiple test suites in one xml
-        if root.tag == 'testsuite':
-            _all_testsuites.append(root)
-        else:
-            _all_testsuites += root.findall('testsuite')
+        # one testsuite, or several under testsuites
+        suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+        for suite in suites:
+            run = self.execution_name(self.forced_execution_name or self.source.name)
+            for node in suite.findall("testcase"):
+                self._add_testcase(run, node)
+            self.add_execution(run, date)
 
-        for _testsuite in _all_testsuites:
+    # failures: (message, trace) of a failed testcase's text
 
-            # _execution_name = _testsuite.attrib['id']
-            _execution_name = self.execution_name(
-                self.forced_execution_name or self.source.name)
+    @classmethod
+    def _failure(cls, reason: str) -> tuple[str, str]:
+        """(message, trace) of a failure's text: the last real traceback when there are
+        several, the error lines of a k8s or pytest failure, or else the whole text as the
+        trace."""
+        if reason.count("Traceback") > 1:
+            return "", cls._last_traceback(reason)
+        if cls._is_k8s_error(reason):
+            errors = _K8S_ERRORS_RE.findall(reason)
+            return ("\n".join(errors), "") if errors else k8s_slow_extract(reason)
+        pytest_lines = cls._detect_pytest_errors(reason)
+        if pytest_lines:
+            return cls._parse_pytest_error(pytest_lines)
+        return "", reason
 
-            # iterate through tests
-            for _test_node in _testsuite.findall('testcase'):
-                _class_name = _test_node.attrib['classname']
-                # remove any '%' symbols and following number
-                _symbol_index = _class_name.find('%')
-                if _symbol_index > 0:
-                    _class_name = _class_name[:_symbol_index] + \
-                                _class_name[_symbol_index + 2:]
+    @staticmethod
+    def _last_traceback(reason: str) -> str:
+        """The text from the first "Traceback" line followed by a "File" line or another
+        "Traceback (", or "" when there is none."""
+        lines = reason.splitlines()
+        for index, (line, next_line) in enumerate(zip(lines, lines[1:], strict=False)):
+            next_line = next_line.strip()
+            if line.strip().startswith("Traceback") and (
+                    next_line.startswith("File") or "Traceback (" in next_line):
+                return "\n".join(lines[index:])
+        return ""
 
-                # get all attributes from xml
-                # _uuid = _test_node.attrib['id']
-                _test_name = _test_node.attrib['name']
-                if self.use_raw_names:
-                    _options = ''
-                    _uuid = ''
-                    _tags: list[str] = []
-                else:
-                    test_id = parse_test_id(f"{_class_name}.{_test_name}") or TestId("")
-                    _test_name, _uuid, _options = test_id.name, test_id.uuid, test_id.options
-                    _tags = list(test_id.tags)
-                _duration = self._parse_duration(_test_node.attrib.get('time', '0'))
+    @staticmethod
+    def _is_k8s_error(reason: str) -> bool:
+        return bool(reason.count("errors.errorString") or reason.count("errors.StatusError")
+                    or reason.count("k8s.io") or _K8S_LOG_LINE_RE.search(reason))
 
-                _status, _reason, _sysout = self._parse_status(
-                    list(_test_node)
-                )
-                # _options = ''
-                _message = ""
-                _trace = ""
-                if _status == Status.SKIP:
-                    # no trace present
-                    _message = _reason if _reason else ""
-                elif _status == Status.FAIL:
-                    # Check if there is a inner Traceback present
-                    # and prior to save the message, try to detect error type
-                    _pytest_lines = self._detect_pytest_errors(_reason)
-                    if _reason.count('Traceback') > 1:
-                        # There is multiple tracebacks present
-                        # correct one has line after Trace as 'File'
-                        _tmp = ""
-                        _lines = _reason.splitlines()
-                        for idx in range(len(_lines)-1):
-                            _line = _lines[idx].strip()
-                            _next_line = _lines[idx+1].strip()
-                            if _line.startswith("Traceback") and \
-                                    (_next_line.startswith('File') or \
-                                    _next_line.find('Traceback (') >= 0):
-                                _tmp = "\n".join(_lines[idx:])
-                                break
-                        _trace = _tmp
-                    elif self._is_k8s_error(_reason):
-                        # This is a k8s-conformance error
-                        # Try to extract with regex
+    @staticmethod
+    def _detect_pytest_errors(reason: str) -> list[str]:
+        """The "E   ..." lines of a pytest failure."""
+        return _PYTEST_ERROR_RE.findall(reason)
 
-                        # This is not good, error messages can be multilined
-                        # _errs = re.findall(
-                        #     r"^.{0,3}\s+\d{1,2}\s\d{1,2}:\d{1,2}:\d{1,2}\.\d{0,3}:.*$",
-                        #     _reason,
-                        #     re.MULTILINE
-                        # )
-
-                        # All between "<digit>\n" and "\n/go"
-                        _errs = re.findall(
-                            r"(?s)(?<=\d\n)(.*?)(?=\n\/go)",
-                            _reason,
-                            re.MULTILINE
-                        )
-                        if not _errs:
-                            # Parse the error message line by line
-                            _message, _trace = k8s_slow_extract(_reason)
-                        else:
-                            _message = "\n".join(_errs)
-                    elif _pytest_lines:
-                        # This is a pytest error
-                        _message, _trace = self._parse_pytest_error(
-                            _pytest_lines
-                        )
-                    else:
-                        _trace = _reason
-
-                if _status in self.status_filters:
-                    continue
-
-                # add this result to list
-                self.tm.add_result_for_test(
-                    _execution_name,
-                    _class_name,
-                    _test_name,
-                    _uuid,
-                    _options,
-                    _status,
-                    _duration,
-                    message=_message,
-                    trace=_trace,
-                    tags=_tags
-                )
-
-            self.add_execution(_execution_name, _execution_date)
+    @staticmethod
+    def _parse_pytest_error(lines: list[str]) -> tuple[str, str]:
+        """(message, trace) of pytest "E" lines: the last "Word: text" line is the message,
+        the other lines the trace."""
+        message = ""
+        trace = ""
+        for line in lines:
+            line = line[1:].strip()
+            if _PYTEST_MESSAGE_RE.match(line):
+                message = line
+            else:
+                trace += line + "\n"
+        return message, trace
 
 
 class JSONImporter(ImporterBase):
@@ -333,29 +285,16 @@ class JSONImporter(ImporterBase):
 
         # iterate through test cases and add up results
         for _test_name, _test_value in data['tests'].items():
-            test_id = parse_test_id(_test_name) or TestId("")
-            _class_name, _test_name = test_id.cls, test_id.name
-            _uuid, _options, _tags = test_id.uuid, test_id.options, list(test_id.tags)
             _test_value_results = _test_value['by_verification'][verification]
             _status = Status.parse(_test_value_results['status'])
-            _duration = parse_seconds(_test_value_results['duration'])
-            _message = _test_value_results.get('details', '')
-            _trace = _test_value_results.get('traceback', '')
             if _status in self.status_filters:
                 continue
-
-            self.tm.add_result_for_test(
+            self.tm.add_result(
                 _execution_name,
-                _class_name,
-                _test_name,
-                _uuid,
-                _options,
-                _status,
-                _duration,
-                message=_message,
-                trace=_trace,
-                tags=_tags
-            )
+                parse_test_id(_test_name) or TestId(""),
+                Result(_status, parse_seconds(_test_value_results['duration']),
+                       _test_value_results.get('details', ''),
+                       _test_value_results.get('traceback', '')))
 
         self.add_execution(_execution_name, _execution_date)
 
@@ -445,15 +384,15 @@ class CSVImporter(ImporterBase):
             options_match = re.fullmatch(r"(test_\w*)(\(.*\))", row[1])
             _test_name, _options = options_match.groups() if options_match else (row[1], '')
             if required_date is not None and row[2] == Status.REQUIRED:
-                self.tm.add_result_for_test(
-                    REQUIRED_RUN, _class_name, _test_name, '', _options, Status.REQUIRED, 0.0)
+                self.tm.add_result(REQUIRED_RUN, TestId(_class_name, _test_name, options=_options),
+                                   Result(Status.REQUIRED, 0.0))
             for name, _date, column, details in runs:
                 _status = Status.parse(row[column]) if column < len(row) else ''
                 if not _status or _status in self.status_filters:
                     continue
                 _message = row[details] if details is not None and details < len(row) else ''
-                self.tm.add_result_for_test(
-                    name, _class_name, _test_name, '', _options, _status, None, message=_message)
+                self.tm.add_result(name, TestId(_class_name, _test_name, options=_options),
+                                   Result(_status, None, _message))
 
         if required_date is not None:
             self.add_execution(REQUIRED_RUN, required_date)
@@ -476,17 +415,9 @@ class CSVImporter(ImporterBase):
             if _status in self.status_filters:
                 continue
 
-            self.tm.add_result_for_test(
-                _execution_name,
-                _class_name,
-                _test_name,
-                '',
-                '',
-                _status,
-                None,
-                message=_message,
-                test_name_bare=True
-            )
+            # matched by name only: the file has no options or uuid
+            self.tm.add_result(_execution_name, TestId(_class_name, _test_name),
+                               Result(_status, None, _message), bare=True)
 
         self.add_execution(_execution_name, _execution_date)
 
@@ -504,14 +435,14 @@ class TParserResult(TestByTestResult):  # type: ignore[misc]
     def _on_test(self, test: Any, status: str, start_time: datetime | None,
                  stop_time: datetime | None, tags: Iterable[str] | None,
                  details: dict[str, Any]) -> None:
-        _test_name = "none"
-        _uuid = ""
-        _test_options = ""
         _id = test.id()
         test_id = parse_test_id(_id) or TestId("")
-        _class_name = test_id.cls
-        if not _id.startswith("setUpClass"):
-            _test_name, _uuid, _test_options = test_id.name, test_id.uuid, test_id.options
+        # subunit tags, not the id's; a setUpClass failure is kept as a test named "none"
+        if _id.startswith("setUpClass"):
+            test_id = TestId(test_id.cls, "none", tags=tuple(tags or ()))
+        else:
+            test_id = TestId(test_id.cls, test_id.name, test_id.uuid, test_id.options,
+                             tuple(tags or ()))
 
         _status = Status.parse(status)
 
@@ -530,18 +461,7 @@ class TParserResult(TestByTestResult):  # type: ignore[misc]
         if start_time is not None and stop_time is not None:
             _time = (stop_time - start_time).total_seconds()
 
-        self.tm.add_result_for_test(
-            self._execution_name,
-            _class_name,
-            _test_name,
-            _uuid,
-            _test_options,
-            _status,
-            _time,
-            tags=tags,
-            message=_message,
-            trace=_tb
-        )
+        self.tm.add_result(self._execution_name, test_id, Result(_status, _time, _message, _tb))
 
         self.counter += 1
 

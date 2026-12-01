@@ -3,7 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tempest_parser.manager.models import Case, Summary
+from tempest_parser.manager.models import Case, Result, Summary
+from tempest_parser.manager.names import TestId
 from tempest_parser.manager.test_manager import TestsManager
 
 from ..conftest import PORTS, SERVERS
@@ -33,7 +34,7 @@ def test_baseline_list_skips_blank_lines(tmp_path):
 
 
 def _add(tm, run, test, result, uuid="", options="", time=1.0, **kw):
-    tm.add_result_for_test(run, SERVERS, test, uuid, options, result, time, **kw)
+    tm.add_result(run, TestId(SERVERS, test, uuid, options), Result(result, time, **kw))
 
 
 def test_new_test_keeps_uuid_and_options():
@@ -73,16 +74,85 @@ def test_second_result_in_same_run_cascades_message():
 def test_setupclass_failure_marks_class():
     tm = TestsManager()
     _add(tm, "run1", "test_a", "OK")
-    tm.add_result_for_test("run1", "setUpClass", SERVERS, "", "", "FAIL", 0.0)
+    _add(tm, "run1", "test_b", "OK")
+    tm.add_result("run1", TestId(SERVERS, setup="setUpClass"), Result("FAIL", 0.0))
+    first, second = tm.get_tests_for_class(SERVERS)
+    assert first.results["run1"].result == "FAIL"
+    assert first.results["run1"].setup_fail is True
+    assert second.results["run1"].result == "OK"
+
+
+def test_setupclass_failure_of_unknown_class_is_dropped():
+    tm = TestsManager()
+    tm.add_result("run1", TestId(SERVERS, setup="tearDownClass"), Result("FAIL", 0.0))
+    assert tm.tests == {}
+
+
+def test_add_fail_data():
+    tm = TestsManager()
+    _add(tm, "run1", "test_a", "FAIL", uuid="id-1")
+    tm.add_fail_data("run1", TestId(SERVERS, "test_a"), "msg", "trace")
     result = tm.get_tests_for_class(SERVERS)[0].results["run1"]
-    assert result.result == "FAIL"
-    assert result.setup_fail is True
+    assert (result.message, result.trace) == ("msg", "trace")
 
 
-def test_add_fail_data_for_test():
+def test_add_fail_data_setupclass_goes_to_first_test():
     tm = TestsManager()
     _add(tm, "run1", "test_a", "FAIL")
-    tm.add_fail_data_for_test("run1", SERVERS, "test_a", "", "trace", "msg")
+    _add(tm, "run1", "test_b", "FAIL")
+    tm.add_fail_data("run1", TestId(SERVERS, setup="setUpClass"), "msg", "trace")
+    tm.add_fail_data("run1", TestId(PORTS, setup="setUpClass"), "other", "")
+    first, second = tm.get_tests_for_class(SERVERS)
+    assert (first.results["run1"].message, second.results["run1"].message) == ("msg", "")
+    assert PORTS not in tm.tests
+
+
+def test_add_fail_data_unknown_test_warns(caplog):
+    tm = TestsManager()
+    _add(tm, "run1", "test_a", "FAIL")
+    tm.add_fail_data("run1", TestId(SERVERS, "test_b"), "msg", "trace")
+    assert "Test not found" in caplog.text
+    assert tm.get_tests_for_class(SERVERS)[0].results["run1"].message == ""
+
+
+def test_find_short_class_name():
+    tm = TestsManager()
+    _add(tm, "run1", "test_a", "OK", options="(x)")
+    short = SERVERS.rsplit(".", 1)[1]
+    assert tm._find(TestId(short, "test_a", options="(x)"), short=True) == (SERVERS, 0)
+    # without short, or when no class has the test, the name is taken as it is
+    assert tm._find(TestId(short, "test_a", options="(x)")) == (short, -1)
+    assert tm._find(TestId(short, "test_b"), short=True) == (short, -1)
+
+
+def test_find_bare_ignores_options_and_uuid():
+    tm = TestsManager()
+    _add(tm, "run1", "test_a", "OK", uuid="id-1", options="(x)")
+    assert tm._find(TestId(SERVERS, "test_a")) == (SERVERS, -1)
+    assert tm._find(TestId(SERVERS, "test_a"), bare=True) == (SERVERS, 0)
+    tm.add_result("run2", TestId(SERVERS, "test_a"), Result("FAIL", 1.0), bare=True)
+    assert len(tm.get_tests_for_class(SERVERS)) == 1
+
+
+def test_add_result_for_test_deprecated():
+    tm = TestsManager()
+    with pytest.deprecated_call(match="add_result"):
+        tm.add_result_for_test("run1", SERVERS, "test_a", "id-1", "(x)", "FAIL", 2.0,
+                               message="m", tags=["smoke"])
+    with pytest.deprecated_call(match="add_result"):
+        tm.add_result_for_test("run2", "setUpClass", SERVERS, "", "", "FAIL", 0.0)
+    case = tm.get_tests_for_class(SERVERS)[0]
+    assert (case.test_name, case.uuid, case.test_options, case.tags) == \
+        ("test_a", "id-1", "(x)", ["smoke"])
+    assert case.results["run1"] == Result("FAIL", 2.0, "m")
+    assert case.results["run2"].setup_fail is True
+
+
+def test_add_fail_data_for_test_deprecated():
+    tm = TestsManager()
+    _add(tm, "run1", "test_a", "FAIL")
+    with pytest.deprecated_call(match="add_fail_data"):
+        tm.add_fail_data_for_test("run1", SERVERS, "test_a", "", "trace", "msg")
     result = tm.get_tests_for_class(SERVERS)[0].results["run1"]
     assert (result.trace, result.message) == ("trace", "msg")
 

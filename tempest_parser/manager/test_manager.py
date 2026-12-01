@@ -7,7 +7,7 @@ from datetime import datetime
 
 from tempest_parser.const import REQUIRED_RUN, Status
 from tempest_parser.manager.models import Case, Execution, Result, Summary, file_date
-from tempest_parser.manager.names import parse_test_id
+from tempest_parser.manager.names import TestId, parse_test_id
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +30,14 @@ class _ClassIndex:
 # (class, test name, uuid, options, tags)
 SplitName = tuple[str, str, str, str, list[str]]
 
+
+def _legacy_id(class_name: str, test_name: str, uuid: str, options: str,
+               tags: Iterable[str] | None = None) -> TestId:
+    """The TestId of the old add_*_for_test arguments: a class fixture was passed as
+    class "setUpClass" or "tearDownClass" and the class as the test name."""
+    if class_name in ("setUpClass", "tearDownClass"):
+        return TestId(test_name, setup=class_name)
+    return TestId(class_name, test_name, uuid, options, tuple(tags or ()))
 
 
 class TestsManager:
@@ -175,92 +183,97 @@ class TestsManager:
             log.warning("Parsed slowest test not found in list: %s, %s, %s",
                         execution_name, class_name, test_name)
 
+    def _find(self, test_id: TestId, short: bool = False, bare: bool = False) -> tuple[str, int]:
+        """(full class name, position or -1) of a test.
+
+        `short`: the class name may be the end of a longer one; the first class that ends with
+        it and has the test is used. `bare`: match the test name only, not the options or uuid.
+        """
+        def position(class_name: str) -> int:
+            if bare:
+                return self.test_name_lookup_bare(class_name, test_id.name)
+            return self.test_name_lookup(class_name, test_id.name, test_id.uuid,
+                                         test_id.options)
+
+        class_name = test_id.cls
+        if short:
+            class_name = next((name for name in self.tests
+                               if name.endswith(class_name) and position(name) > -1),
+                              class_name)
+        return class_name, position(class_name)
+
+    def _add_setup_result(self, run: str, class_name: str, result: Result) -> None:
+        """A class setup or teardown failure: kept on the first test of the class, if any."""
+        tests = self.tests.get(class_name)
+        if tests:
+            result.setup_fail = True
+            tests[0].results[run] = result
+
+    def add_result(self, run: str, test_id: TestId, result: Result, short: bool = False,
+                   bare: bool = False) -> None:
+        """Add or replace a test's result in a run; a test not seen yet is added.
+
+        A second result for the same test and run keeps both messages, the old one first.
+        A class fixture id (`test_id.setup`) goes to the first test of the class.
+        `short` and `bare` are as in `_find`.
+        """
+        if test_id.setup:
+            self._add_setup_result(run, test_id.cls, result)
+            return
+        class_name, position = self._find(test_id, short, bare)
+        if position < 0:
+            case = Case(test_id.name, test_id.uuid, test_id.options, list(test_id.tags))
+            case.results[run] = result
+            self._append_test(class_name, case)
+            return
+        results = self.tests[class_name][position].results
+        old = results.get(run)
+        if old is not None:
+            result.message = f"{old.result}: {old.message}\n\n{result.result}: {result.message}\n"
+        results[run] = result
+
+    def add_fail_data(self, run: str, test_id: TestId, message: str, trace: str,
+                      short: bool = False) -> None:
+        """Set the message and trace of a test's result in a run (the first test of the class
+        for a class fixture id); logs a warning when the test isn't there."""
+        if test_id.setup:
+            tests = self.tests.get(test_id.cls)
+            if not tests:
+                return
+            result = tests[0].results[run]
+        else:
+            class_name, position = self._find(test_id, short)
+            if position < 0:
+                log.warning("Test not found: %s, %s; for message: %s",
+                            class_name, test_id.name, message)
+                return
+            result = self.tests[class_name][position].results[run]
+        result.trace = trace
+        result.message = message
+
     def add_fail_data_for_test(self, execution_name: str, class_name: str, test_name: str,
                                test_options: str, trace: str, message: str,
                                class_name_short: bool = False,
                                uuid: str | None = None) -> None:
-        if class_name == "setUpClass" or class_name == "tearDownClass":
-            # if this is a setUpClass situation,
-            # mark all tests with this result
-            # only the first test of the class gets the data
-            if self.tests.get(test_name):
-                _result = self.tests[test_name][0].results[execution_name]
-                _result.trace = trace
-                _result.message = message
-        else:
-            # lookup test in the list
-            if class_name_short:
-                _full_class_name = self.partial_class_name_lookup(class_name,
-                                                                  test_name)
-                if _full_class_name is None:
-                    _full_class_name = class_name
-            else:
-                _full_class_name = class_name
-            _index = self.test_name_lookup(
-                _full_class_name,
-                test_name,
-                uuid,
-                test_options
-            )
-            if _index > -1:
-                # this matches one already in the list, copy
-                _result = self.tests[_full_class_name][_index].results[execution_name]
-                _result.trace = trace
-                _result.message = message
-            else:
-                log.warning("Test not found: %s, %s; for message: %s",
-                            _full_class_name, test_name, message)
+        """Deprecated since 3.1.0, removed in 4.0.0: use `add_fail_data`."""
+        warnings.warn("TestsManager.add_fail_data_for_test is deprecated and goes in 4.0.0; "
+                      "use add_fail_data", DeprecationWarning, stacklevel=2)
+        self.add_fail_data(execution_name,
+                           _legacy_id(class_name, test_name, uuid or "", test_options),
+                           message, trace, short=class_name_short)
 
     def add_result_for_test(self, execution_name: str, class_name: str, test_name: str,
                             uuid: str, test_options: str, result: str,
                             running_time: float | None, message: str = '', trace: str = '',
                             tags: Iterable[str] | None = None, class_name_short: bool = False,
                             test_name_bare: bool = False) -> None:
-        """Add or replace a test's result in a run; `running_time` is seconds or None.
-        A second result for the same test and run keeps both messages."""
-        _result = Result(result, running_time, message, trace)
-        if class_name == "setUpClass" or class_name == "tearDownClass":
-            # a class setup/teardown failure: only the first test of the class gets it
-            if self.tests.get(test_name):
-                _result.setup_fail = True
-                self.tests[test_name][0].results[execution_name] = _result
-        else:
-            # if this is a normal class and test name -> look it up
-            # lookup test in the list
-            if class_name_short:
-                _full_class_name = self.partial_class_name_lookup(class_name,
-                                                                  test_name)
-                if _full_class_name is None:
-                    _full_class_name = class_name
-            else:
-                _full_class_name = class_name
-            if test_name_bare:
-                _index = self.test_name_lookup_bare(
-                    _full_class_name,
-                    test_name
-                )
-            else:
-                _index = self.test_name_lookup(
-                    _full_class_name,
-                    test_name,
-                    uuid,
-                    test_options
-                )
-            if _index > -1:
-                # this matches one already in the list, copy
-                _rs = self.tests[_full_class_name][_index].results
-                # the test already has a result in this run: keep both messages, old first
-                if execution_name in _rs:
-                    _old = _rs[execution_name]
-                    _result.message = (f"{_old.result}: {_old.message}\n"
-                                       f"\n{_result.result}: {_result.message}\n")
-                _rs[execution_name] = _result
-            else:
-                # the test is not there, add it
-                _test_item = Case(test_name, uuid, test_options,
-                                  list(tags) if tags else [])
-                _test_item.results[execution_name] = _result
-                self._append_test(_full_class_name, _test_item)
+        """Deprecated since 3.1.0, removed in 4.0.0: use `add_result`."""
+        warnings.warn("TestsManager.add_result_for_test is deprecated and goes in 4.0.0; "
+                      "use add_result", DeprecationWarning, stacklevel=2)
+        self.add_result(execution_name,
+                        _legacy_id(class_name, test_name, uuid, test_options, tags),
+                        Result(result, running_time, message, trace),
+                        short=class_name_short, bare=test_name_bare)
 
     def get_tests_for_class(self, class_name: str) -> list[Case]:
         return self.tests.get(class_name, [])

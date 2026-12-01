@@ -16,6 +16,9 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
   (class, name, uuid, options, tags, setup); one parser for the test ids of every format (plan item 28).
 - `Status.parse(word)`: the status for a result word of any format; every importer uses it instead of
   its own table (plan item 27).
+- `TestsManager.add_result(run, test_id, result, short=False, bare=False)` and
+  `add_fail_data(run, test_id, message, trace, short=False)`: take a `TestId` and a `Result`; a
+  `TestId` with `setup` set is a class fixture failure (plan item 29).
 - `documents/refactoring.md`: the refactoring plan (items 26–35), including making the grid layout the
   default in 4.0.0 with `--html-layout table` and a config key as the fallback.
 
@@ -23,6 +26,11 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 - Test ids split the same way in every format: a subunit, XML or Rally id `test_x(ipv6)` without tags
   now splits off `(ipv6)` as options, as the `log` parser already did, so the tests match across
   formats. Whole log lines are no longer taken for test ids.
+- jUnit XML import: `XMLImporter.parse` is a short loop over test cases; the message and trace of a
+  failure (several tracebacks, k8s, pytest, plain) come from `XMLImporter._failure` (plan item 26).
+  Results are the same as before.
+- Log import: the failure details of a test without a uuid now find the test whatever its uuid, as
+  its result already did.
 - Status words are read without regard to case in every format (`SUCCESS` in Rally JSON is `OK`).
 - Release: uploads go through two GitHub environments with trusted publishing, `stage` (TestPyPI) and
   then `prod` (PyPI, the publisher PyPI now has); each upload runs only when its environment's
@@ -33,6 +41,9 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 - `TestsManager.split_test_name` and `tempest_log_parser.split_test_id`: use
   `tempest_parser.manager.names.parse_test_id`. They still work and emit a `DeprecationWarning`; they
   go in 4.0.0.
+- `TestsManager.add_result_for_test` and `add_fail_data_for_test`: use `add_result` and
+  `add_fail_data`. They still work and emit a `DeprecationWarning`; they go in 4.0.0. Their
+  `class_name_short` switch now finds the class, which it never did as the options weren't passed on.
 
 ### Fixed
 - Rally JSON and xunit CSV: an unknown status word is kept upper-cased instead of raising `KeyError`.

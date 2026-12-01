@@ -281,3 +281,30 @@ Ran: 3 tests in 0.8500 sec.
     assert results[(PORTS, "test_update_port", "(ipv6)")].trace == \
         "Traceback (most recent call last):\nValueError: port\n"
     assert results[(PLUGIN, "test_create_trunk", "")].result == "X_OK"
+
+
+def test_stestr_failure_without_uuid_finds_test(tmp_path):
+    # fixed: failure details without the uuid missed a test whose result line had one
+    text = f"""\
+{{0}} {SERVERS}.test_delete_server[id-2222] [0.500000s] ... FAILED
+
+==============================
+Failed 1 tests - output below:
+==============================
+
+{SERVERS}.test_delete_server
+----------------------------
+
+Captured traceback:
+~~~~~~~~~~~~~~~~~~~
+    Traceback (most recent call last):
+    ValueError: server
+
+======
+Totals
+======
+Ran: 1 tests in 0.5000 sec.
+"""
+    tm, run = _parse_text(tmp_path, text)
+    result = _result(tm, SERVERS, "test_delete_server", run)
+    assert result.trace == "Traceback (most recent call last):\nValueError: server\n"

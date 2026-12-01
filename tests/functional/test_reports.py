@@ -10,6 +10,7 @@ import pytest
 from tempest_parser.const import Column
 from tempest_parser.manager.importers import JSONImporter, XMLImporter
 from tempest_parser.manager.models import Case, Execution, Result
+from tempest_parser.manager.names import TestId
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.reports import reporter
 from tempest_parser.reports.csv_reporter import CSVReporter
@@ -77,7 +78,7 @@ def test_errors_grid_report():
 def test_errors_grid_report_without_errors():
     tm = TestsManager()
     tm.add_execution("run1", DATE)
-    tm.add_result_for_test("run1", SERVERS, "test_a", "", "", "OK", 1.0)
+    tm.add_result("run1", TestId(SERVERS, "test_a"), Result("OK", 1.0))
     html = reporter.HTMLErrorsGridReport()(tm)
     assert html.count('<p class="none">None</p>') == 2
     assert "<details" not in html
@@ -159,9 +160,9 @@ def test_trending_report_with_baseline_orders_runs(data_file, data_dir):
 def test_csv_report_quotes_in_messages(tmp_path):
     tm = TestsManager()
     tm.add_execution("run1", DATE)
-    tm.add_result_for_test("run1", SERVERS, "test_a", "", "", "FAIL", 1.0,
-                           message='said "no"', trace='file "x"')
-    tm.add_result_for_test("run1", SERVERS, "test_b", "", "", "SKIP", 1.0, message='"why"')
+    tm.add_result("run1", TestId(SERVERS, "test_a"),
+                  Result("FAIL", 1.0, message='said "no"', trace='file "x"'))
+    tm.add_result("run1", TestId(SERVERS, "test_b"), Result("SKIP", 1.0, message='"why"'))
     target = str(tmp_path / "out.csv")
     CSVReporter(tm).generate_to_file(target, detailed=True)
     with open(target) as f:
@@ -203,8 +204,8 @@ def _injected_manager():
     run = "/runs/" + INJECTED
     tm.add_execution(run, DATE)
     for name, result in (("test_fail", "FAIL"), ("test_skip", "SKIP")):
-        tm.add_result_for_test(run, "pkg." + INJECTED, name + INJECTED, "", INJECTED, result, 1.0,
-                               message=INJECTED + "\nline2", trace=INJECTED)
+        tm.add_result(run, TestId("pkg." + INJECTED, name + INJECTED, options=INJECTED),
+                      Result(result, 1.0, message=INJECTED + "\nline2", trace=INJECTED))
     return tm
 
 
@@ -226,8 +227,8 @@ def test_trending_report_totals():
     tm.add_execution("run1", DATE)
     tm.add_execution("run2", DATE)
     for test, result in (("test_a", "OK"), ("test_b", "FAIL"), ("test_c", "SKIP")):
-        tm.add_result_for_test("run1", SERVERS, test, "", "", result, 1.0)
-    tm.add_result_for_test("run2", SERVERS, "test_a", "", "", "ERROR", 1.0)
+        tm.add_result("run1", TestId(SERVERS, test), Result(result, 1.0))
+    tm.add_result("run2", TestId(SERVERS, "test_a"), Result("ERROR", 1.0))
     data = {"executions": tm.get_sorted_executions(), "tests": tm.tests}
     reporter.HTMLTrendingReport._count_totals(data)
     run1, run2 = data["totals"]["run1"], data["totals"]["run2"]
@@ -239,9 +240,9 @@ def test_trending_report_totals():
 def test_trending_report_folds_traces():
     tm = TestsManager()
     tm.add_execution("run1", DATE)
-    tm.add_result_for_test("run1", SERVERS, "test_a", "", "", "FAIL", 1.0,
-                           message="boom", trace="Traceback:\n  File x\nValueError")
-    tm.add_result_for_test("run1", SERVERS, "test_b", "", "", "OK", 1.0)
+    tm.add_result("run1", TestId(SERVERS, "test_a"),
+                  Result("FAIL", 1.0, message="boom", trace="Traceback:\n  File x\nValueError"))
+    tm.add_result("run1", TestId(SERVERS, "test_b"), Result("OK", 1.0))
     html = reporter.HTMLTrendingReport()(tm, detailed=True)
     # the trace keeps its line breaks inside a closed <details> element
     assert ("boom<details><summary>Trace</summary><pre>Traceback:\n  File x\nValueError"
@@ -260,11 +261,11 @@ def _two_runs():
     tm = TestsManager()
     tm.add_execution("run1", DATE)
     tm.add_execution("run2", DATE)
-    tm.add_result_for_test("run1", SERVERS, "test_a", "", "", "OK", 1.5)
-    tm.add_result_for_test("run1", SERVERS, "test_b", "", "", "FAIL", 70.0,
-                           message="boom", trace="Traceback:\nValueError")
-    tm.add_result_for_test("run2", SERVERS, "test_b", "", "", "OK", 2.0)
-    tm.add_result_for_test("run2", PORTS, "test_c", "", "", "SKIP", None, message="why")
+    tm.add_result("run1", TestId(SERVERS, "test_a"), Result("OK", 1.5))
+    tm.add_result("run1", TestId(SERVERS, "test_b"),
+                  Result("FAIL", 70.0, message="boom", trace="Traceback:\nValueError"))
+    tm.add_result("run2", TestId(SERVERS, "test_b"), Result("OK", 2.0))
+    tm.add_result("run2", TestId(PORTS, "test_c"), Result("SKIP", None, message="why"))
     return tm
 
 
@@ -345,9 +346,9 @@ def test_trending_report_row_flags():
     tm.add_execution("run2", datetime(2026, 1, 2, tzinfo=UTC))
     for test, first, last in (("test_fixed", "FAIL", "OK"), ("test_broken", "OK", "ERROR"),
                               ("test_stable", "OK", "OK"), ("test_always", "FAIL", "FAIL")):
-        tm.add_result_for_test("run1", SERVERS, test, "", "", first, 1.0)
-        tm.add_result_for_test("run2", SERVERS, test, "", "", last, 1.0)
-    tm.add_result_for_test("run1", SERVERS, "test_gone", "", "", "FAIL", 1.0)
+        tm.add_result("run1", TestId(SERVERS, test), Result(first, 1.0))
+        tm.add_result("run2", TestId(SERVERS, test), Result(last, 1.0))
+    tm.add_result("run1", TestId(SERVERS, "test_gone"), Result("FAIL", 1.0))
     html = reporter.HTMLTrendingReport()(tm)
     by_name = {name: flag for flag, name in re.findall(
         r'<tr class="test" data-flags="(\w*)">.*?<div class="test_name">(\w+)</div>', html,
@@ -362,9 +363,9 @@ def test_trending_report_times():
     tm = TestsManager()
     tm.add_execution("run1", DATE)
     tm.add_execution("run2", datetime(2026, 1, 2, tzinfo=UTC))
-    tm.add_result_for_test("run1", SERVERS, "test_a", "", "", "OK", 1.5)
-    tm.add_result_for_test("run1", SERVERS, "test_b", "", "", "FAIL", 70.0)
-    tm.add_result_for_test("run2", SERVERS, "test_a", "", "", "OK", None)
+    tm.add_result("run1", TestId(SERVERS, "test_a"), Result("OK", 1.5))
+    tm.add_result("run1", TestId(SERVERS, "test_b"), Result("FAIL", 70.0))
+    tm.add_result("run2", TestId(SERVERS, "test_a"), Result("OK", None))
     tm.mark_slowest_test_in_execution_by_name("run1", SERVERS, "test_b", test_options="")
     html = reporter.HTMLTrendingReport()(tm)
     assert '<td class="status ok">OK<span class="time">1.50s</span></td>' in html

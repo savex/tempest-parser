@@ -9,7 +9,8 @@ import pytest
 from tempest_parser.const import REQUIRED_RUN
 from tempest_parser.manager import importers
 from tempest_parser.manager.importers import CSVImporter, JSONImporter, SubunitImporter, XMLImporter
-from tempest_parser.manager.models import file_date, format_seconds, parse_seconds
+from tempest_parser.manager.models import Result, file_date, format_seconds, parse_seconds
+from tempest_parser.manager.names import TestId
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.parser.tempest_log_parser import TempestLogParser
 from tempest_parser.reports.csv_reporter import CSVReporter
@@ -357,8 +358,9 @@ def test_csv_own_all_runs(tmp_path, detailed):
 
 def test_csv_own_required_and_options(tmp_path, data_dir):
     tm = _trending(tmp_path, required=os.path.join(data_dir, "baseline.list"))
-    tm.add_result_for_test(tm.get_sorted_executions()[1].name, SERVERS, "test_resize", "",
-                           "(flavor)", "FAIL", 1.0, message='said "no", twice')
+    tm.add_result(tm.get_sorted_executions()[1].name,
+                  TestId(SERVERS, "test_resize", options="(flavor)"),
+                  Result("FAIL", 1.0, message='said "no", twice'))
     exported = str(tmp_path / "export.csv")
     CSVReporter(tm).generate_to_file(exported, detailed=True)
     imported = _import(CSVImporter, exported)
@@ -371,3 +373,25 @@ def test_csv_own_required_and_options(tmp_path, data_dir):
     resize = next(t for t in imported.tests[SERVERS] if t.test_name == "test_resize")
     assert resize.test_options == "(flavor)"
     assert next(iter(resize.results.values())).message.startswith('said "no", twice')
+
+
+@pytest.mark.parametrize("reason, expected", [
+    # several tracebacks: from the first one followed by a "File" line
+    ("Traceback: see below\nnoise\nTraceback (most recent call last):\n  File \"a.py\"\nValueError",
+     ("", "Traceback (most recent call last):\n  File \"a.py\"\nValueError")),
+    # several tracebacks, none followed by a "File" line
+    ("Traceback one\nTraceback two", ("", "")),
+    # k8s: the text between "<digit>\n" and "\n/go"
+    ("k8s.io test failed at 12\nsample error\n/go/src/sample.go:1", ("sample error", "")),
+    # k8s without such text: the Go error strings
+    ("<*errors.errorString | 0x1>: {\n    s: \"sample failure\",\n}", ("sample failure", "")),
+    # k8s with nothing to pick out: all of it is the trace
+    ("k8s.io: sample", ("", "k8s.io: sample")),
+    # pytest: the "Word: text" E line is the message, the other E lines the trace
+    ("def test():\nE   assert 1 == 2\nE   AssertionError: sample\n",
+     ("AssertionError: sample", "assert 1 == 2\n")),
+    # anything else: all of it is the trace
+    ("sample failure text", ("", "sample failure text")),
+])
+def test_xml_failure(reason, expected):
+    assert XMLImporter._failure(reason) == expected

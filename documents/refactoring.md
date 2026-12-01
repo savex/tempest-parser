@@ -3,7 +3,7 @@
 Make the package easier to change: shorter functions, one place for each rule (statuses, test ids,
 counts, package files), and one HTML layout as the default.
 
-Status: **step 1 done** (items 27 and 28); next: step 2 (items 26 and 29). Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
+Status: **steps 1 and 2 done** (items 26–29); next: step 3 (items 30 and 31). Items are numbered after the earlier improvement list (1–25, done in 3.0.0).
 
 ## Ground rules
 
@@ -30,7 +30,7 @@ Status: **step 1 done** (items 27 and 28); next: step 2 (items 26 and 29). Items
 
 ## J. Importers and the data model
 
-### 26. Split `XMLImporter.parse`
+### 26. Split `XMLImporter.parse` — done
 
 `manager/importers.py`: 118 lines, 19 branches. It reads the suites, cleans class names, splits test
 names and works out the message and trace for four kinds of failure (several tracebacks, k8s,
@@ -66,7 +66,7 @@ Input words are mapped to `Status` in four places: `_error_status_map` (XML), `_
 - Done when: both old functions give the same results as before on the baseline lists and
   `tests/data` (comparison script as in item 25); the log parser and importers use `TestId`.
 
-### 29. Slimmer `add_result_for_test`
+### 29. Slimmer `add_result_for_test` — done
 
 11 parameters, including the `class_name_short` and `test_name_bare` switches; the setUpClass case
 and the lookup are repeated in `add_fail_data_for_test`.
