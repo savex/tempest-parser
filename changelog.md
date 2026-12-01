@@ -11,6 +11,8 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-01
+
 ### Added
 - `tempest_parser.manager.names`: `parse_test_id(text, raw=False, any_package=False)` returns a `TestId`
   (class, name, uuid, options, tags, setup); one parser for the test ids of every format (plan item 28).
@@ -253,7 +255,8 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 ### Fixed
 - Escaping in the trending report.
 
-[Unreleased]: https://github.com/savex/tempest-parser/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/savex/tempest-parser/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/savex/tempest-parser/releases/tag/v3.1.0
 [3.0.0]: https://github.com/savex/tempest-parser/releases/tag/v3.0.0
 [0.3.0]: https://github.com/savex/tempest-parser/releases/tag/v0.3.0
 [0.2.81]: https://github.com/savex/tempest-parser/releases/tag/v0.2.81
