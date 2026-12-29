@@ -369,7 +369,8 @@
         <span class="test">test_get_updated_quotas</span>
         <span class="params"> </span>
       </div>
-      <div role="cell" class="status added">A</div><div role="cell" class="status blank"></div><div role="cell" class="status blank"></div><div role="cell" class="status blank"></div><div role="cell" class="status blank"></div><div role="cell" class="status fail">FAIL<span class="time">0.66s</span></div><div role="cell" class="tracemessage">Details: 5120 != 51200<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+      <div role="cell" class="status added">A</div><div role="cell" class="status blank"></div><div role="cell" class="status blank"></div><div role="cell" class="status blank"></div><div role="cell" class="status blank"></div><div role="cell" class="status fail" title="MismatchError: 5120 != 51200
+Details: 5120 != 51200">FAIL<span class="time">0.66s</span></div><div role="cell" class="tracemessage">Details: 5120 != 51200<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/compute/admin/test_quotas.py&#34;, line 88, in test_get_updated_quotas
     self.assertEqual(5120, quota_set[&#39;ram&#39;])
 MismatchError: 5120 != 51200
@@ -447,12 +448,14 @@ Details: 5120 != 51200
         <span class="test">test_update_server_name_in_stop_state</span>
         <span class="params"> </span>
       </div>
-      <div role="cell" class="status added">A</div><div role="cell" class="status fail">FAIL<span class="time">5.56s</span></div><div role="cell" class="tracemessage">Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+      <div role="cell" class="status added">A</div><div role="cell" class="status fail" title="TimeoutException: Request timed out
+Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s">FAIL<span class="time">5.56s</span></div><div role="cell" class="tracemessage">Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/compute/servers/test_servers.py&#34;, line 118, in test_update_server_name_in_stop_state
     self.client.wait_for_server_status(server_id, &#39;SHUTOFF&#39;)
 TimeoutException: Request timed out
 Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s
-</pre></details></div><div role="cell" class="status fail">FAIL<span class="time">8.91s</span></div><div role="cell" class="tracemessage">Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+</pre></details></div><div role="cell" class="status fail" title="TimeoutException: Request timed out
+Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s">FAIL<span class="time">8.91s</span></div><div role="cell" class="tracemessage">Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/compute/servers/test_servers.py&#34;, line 118, in test_update_server_name_in_stop_state
     self.client.wait_for_server_status(server_id, &#39;SHUTOFF&#39;)
 TimeoutException: Request timed out
@@ -498,7 +501,8 @@ Details: Server sample-server-1 failed to reach SHUTOFF status within 196 s
         <span class="test">test_delete_user</span>
         <span class="params"> </span>
       </div>
-      <div role="cell" class="status added">A</div><div role="cell" class="status ok">OK<span class="time">0.60s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status ok">OK<span class="time">0.72s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status ok">OK<span class="time slowest">10.46s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status fail">FAIL<span class="time">3.93s</span></div><div role="cell" class="tracemessage">Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+      <div role="cell" class="status added">A</div><div role="cell" class="status ok">OK<span class="time">0.60s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status ok">OK<span class="time">0.72s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status ok">OK<span class="time slowest">10.46s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status fail" title="NotFound: Object not found
+Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}">FAIL<span class="time">3.93s</span></div><div role="cell" class="tracemessage">Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/identity/admin/test_users.py&#34;, line 145, in test_delete_user
     self.client.delete_user(user[&#39;id&#39;])
 NotFound: Object not found
@@ -576,12 +580,14 @@ Details: {u&#39;message&#39;: u&#39;Could not find user: sample-user-4&#39;}
         <span class="test">test_create_delete_subnet_with_dhcp_enabled</span>
         <span class="params"> </span>
       </div>
-      <div role="cell" class="status added">A</div><div role="cell" class="status ok">OK<span class="time">9.53s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status fail">FAIL<span class="time">3.91s</span></div><div role="cell" class="tracemessage">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+      <div role="cell" class="status added">A</div><div role="cell" class="status ok">OK<span class="time">9.53s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status fail" title="Conflict: An object with that identifier already exists
+Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}">FAIL<span class="time">3.91s</span></div><div role="cell" class="tracemessage">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/network/test_networks.py&#34;, line 233, in test_create_delete_subnet_with_dhcp_enabled
     self._create_verify_delete_subnet(enable_dhcp=True)
 Conflict: An object with that identifier already exists
 Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}
-</pre></details></div><div role="cell" class="status ok">OK<span class="time slowest">10.10s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status fail">FAIL<span class="time">9.67s</span></div><div role="cell" class="tracemessage">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+</pre></details></div><div role="cell" class="status ok">OK<span class="time slowest">10.10s</span></div><div role="cell" class="tracemessage"></div><div role="cell" class="status fail" title="Conflict: An object with that identifier already exists
+Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}">FAIL<span class="time">9.67s</span></div><div role="cell" class="tracemessage">Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sample-subnet-2&#39;}<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/network/test_networks.py&#34;, line 233, in test_create_delete_subnet_with_dhcp_enabled
     self._create_verify_delete_subnet(enable_dhcp=True)
 Conflict: An object with that identifier already exists
@@ -658,7 +664,8 @@ Details: {u&#39;message&#39;: u&#39;Unable to complete operation on subnet sampl
         <span class="test">test_update_subnet_gw_dns_host_routes_dhcp</span>
         <span class="params"> </span>
       </div>
-      <div role="cell" class="status added">A</div><div role="cell" class="status fail">FAIL<span class="time">2.98s</span></div><div role="cell" class="tracemessage">Details: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
+      <div role="cell" class="status added">A</div><div role="cell" class="status fail" title="MismatchError: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;
+Details: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;">FAIL<span class="time">2.98s</span></div><div role="cell" class="tracemessage">Details: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;<br /><details><summary>Trace</summary><pre>Traceback (most recent call last):
   File &#34;tempest/api/network/test_networks.py&#34;, line 301, in test_update_subnet_gw_dns_host_routes_dhcp
     self.assertEqual(new_gateway, updated_subnet[&#39;gateway_ip&#39;])
 MismatchError: &#39;10.0.0.254&#39; != &#39;10.0.0.1&#39;

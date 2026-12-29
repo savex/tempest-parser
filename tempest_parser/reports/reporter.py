@@ -9,11 +9,13 @@ from tempest_parser.const import REQUIRED_RUN, Column, Status
 from tempest_parser.manager.models import Case, Result, format_seconds
 from tempest_parser.manager.test_manager import TestsManager
 from tempest_parser.reports.errors import (
+    NO_MESSAGE,
     VIEWS,
     ErrorGroup,
     ErrorGroups,
     categorize,
     error_groups,
+    split_message,
     top_share,
 )
 from tempest_parser.reports.known_issues import KnownIssue
@@ -30,6 +32,17 @@ def line_breaks(text: str) -> Markup:
 
 
 _FAILED = {Status.FAIL, Status.ERROR}
+
+
+def _failure_hint(result: Result) -> str:
+    """Show the errors report's main message and any separate details on hover."""
+    message, details, _ = split_message(result)
+    if message == NO_MESSAGE:
+        # A subunit traceback can be just one line, e.g. "Traceback: boom".
+        message = (result.message or result.trace).rstrip().rpartition("\n")[2]
+    if details and not message.startswith("Details:"):
+        message += f"\nDetails: {details}"
+    return message.replace(r"\n", "\n").strip()
 
 
 def _class_times(cases: list[Case], runs: list[str]) -> list[str]:
@@ -52,22 +65,24 @@ class _Cells:
     start: str
     end: str
 
-    def cell(self, css: str, content: str = "") -> str:
-        return f'<{self.start} class="{css}">{content}</{self.end}>'
+    def cell(self, css: str, content: str = "", title: str = "") -> str:
+        hint = f' title="{escape(title)}"' if title else ""
+        return f'<{self.start} class="{css}"{hint}>{content}</{self.end}>'
 
     def required(self, result: Result | None) -> str:
         if result is None:
             return self.cell("status added", "A")
         return self.cell("status required", escape(result.result))
 
-    def status(self, result: Result) -> str:
+    def status(self, result: Result, detailed: bool) -> str:
         """Status, then the time on a line of its own (bold for the run's slowest tests)."""
         time = format_seconds(result.time)
         if time:
             css = "time slowest" if result.slowest else "time"
             time = f'<span class="{css}">{time}</span>'
         status = result.result
-        return self.cell(f"status {escape(status.lower())}", f"{escape(status)}{time}")
+        hint = _failure_hint(result) if detailed and status in _FAILED else ""
+        return self.cell(f"status {escape(status.lower())}", f"{escape(status)}{time}", hint)
 
     def notes(self, result: Result) -> str:
         """Message, then the trace folded in a <details> element."""
@@ -171,7 +186,7 @@ class HTMLTrendingReport(_HTMLReport):
                         cells.append(blank)
                         continue
                     statuses.add(result.result)
-                    cells.append(cells_of.status(result))
+                    cells.append(cells_of.status(result, detailed))
                     if detailed:
                         cells.append(cells_of.notes(result))
                 flags = ("f" if statuses & _FAILED else "") + \
