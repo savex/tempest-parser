@@ -163,6 +163,9 @@ uses `light-dark()` and a theme switch; the table layout uses the light values w
   failed (`FAIL`/`ERROR`) in any run, failed in the last run, or changed status between the runs they ran
   in. Rows carry these as `data-flags` letters `f`, `l`, `c`, computed in the reporter; class rows hide
   when none of their tests show. The totals stay those of all tests.
+- In both trending layouts, detailed reports add a `title` to `FAIL` and `ERROR` cells with a message.
+  Hovering shows the errors report's main message and any separate details. Line breaks and literal
+  `\n` in the hint display as newlines. Brief reports omit the hints.
 - Each result cell shows the test's time under its status (`1.50s`, `2m 05s`, `1h 02m`; nothing when the
   input has no time), in bold for the run's slowest tests. Class rows show each run's total time of the
   class's tests. The filter bar's **Times** box hides and shows the times.

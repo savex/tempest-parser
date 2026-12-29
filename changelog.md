@@ -11,6 +11,10 @@ Sections: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Secu
 
 ## [Unreleased]
 
+### Added
+- Hover over a FAIL or ERROR cell in either detailed trending report to see its failure message
+  ([#1](https://github.com/savex/tempest-parser/issues/1)).
+
 ## [3.5.1] - 2026-12-01
 
 ### Changed

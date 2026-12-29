@@ -201,6 +201,44 @@ def test_trending_report_keeps_line_breaks_in_messages():
     assert "&gt;<br />line2" in html
 
 
+@pytest.mark.parametrize("report", [reporter.HTMLTrendingReport, reporter.HTMLTrendingGridReport])
+def test_detailed_failure_hints(report):
+    tm = TestsManager()
+    tm.add_execution("run1", DATE)
+    for name, result in (
+        ("failed", Result("FAIL", 1.5, message='expected "a" & <b>\nline two\\nline three')),
+        ("error", Result("ERROR", trace="Traceback:\n  File x\nValueError: bad input")),
+        ("subunit", Result("FAIL", trace="Traceback: boom\n")),
+        ("empty", Result("FAIL")),
+        ("skipped", Result("SKIP", message="not available")),
+        ("passed", Result("OK", message="output")),
+    ):
+        tm.add_result("run1", TestId(SERVERS, name), result)
+
+    html = report()(tm, detailed=True)
+    assert ('class="status fail" title="expected &#34;a&#34; &amp; &lt;b&gt;\nline two\nline three"'
+            '>FAIL<span class="time">1.50s</span>') in html
+    assert 'class="status error" title="ValueError: bad input">ERROR' in html
+    assert 'class="status fail" title="Traceback: boom">FAIL' in html
+    assert 'class="status fail">FAIL' in html
+    assert 'class="status skip">SKIP' in html and 'class="status ok">OK' in html
+    # The brief report must not start disclosing messages or traces in attributes.
+    brief = report()(tm)
+    assert "line two" not in brief and "bad input" not in brief
+
+
+def test_failure_hint_includes_exception_and_details():
+    tm = TestsManager()
+    tm.add_execution("run1", DATE)
+    trace = "Traceback:\n  File x\nConflict: already exists\nDetails: <sample>\n"
+    result = Result("FAIL", message="Details: <sample>\n", trace=trace)
+    tm.add_result("run1", TestId(SERVERS, "test_a"), result)
+
+    html = reporter.HTMLTrendingReport()(tm, detailed=True)
+    assert 'title="Conflict: already exists\nDetails: &lt;sample&gt;">FAIL' in html
+    assert result.trace == trace and result.message == "Details: <sample>\n"
+
+
 def test_trending_report_totals():
     tm = TestsManager()
     tm.add_execution("run1", DATE)

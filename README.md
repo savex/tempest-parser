@@ -128,6 +128,9 @@ and each class row the class's total time per run. Add messages and tracebacks t
 tparser -f t_xml -r trending.html -d folder1
 ```
 
+In a detailed report, hover over **FAIL** or **ERROR** to see the failure message without opening
+the full trace. This works in both layouts.
+
 The report is laid out with CSS grid: the header and the test names stay in view while scrolling, and
 it follows the system's dark mode or a light / dark switch next to the title. It needs a browser from
 2024 or later; for older browsers, or if you prefer tables, use the table layout:
